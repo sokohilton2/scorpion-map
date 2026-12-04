@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scorpion Map — Arizona &amp; New Mexico</title>
+<meta name="description" content="A community map where Arizona and New Mexico residents report whether scorpions get into their homes.">
+<meta name="theme-color" content="#F2F2F7">
+<meta property="og:title" content="Scorpion Map — Arizona & New Mexico">
+<meta property="og:description" content="See where neighbors find scorpions at home, and add your own report.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue:#007AFF; --ink:#1C1C1E; --muted:#6C6C70; --fill:#F2F2F7; --line:#E5E5EA;
+    --glass:rgba(255,255,255,.84); --shadow:0 4px 18px rgba(0,0,0,.10);
+    --sheet:180px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#EEF0EA; color:var(--ink);
+    font:16px/1.4 -apple-system,BlinkMacSystemFont,Inter,"Segoe UI",Roboto,sans-serif; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  button:focus-visible, input:focus-visible { outline:3px solid rgba(0,122,255,.45); outline-offset:2px; }
+  .hidden { display:none !important; }
+  #map { position:fixed; inset:0; }
+  .glass { background:var(--glass); backdrop-filter:blur(20px) saturate(1.6); -webkit-backdrop-filter:blur(20px) saturate(1.6); box-shadow:var(--shadow); }
+
+  /* Header */
+  #top { position:fixed; z-index:1000; left:12px; right:12px; top:calc(12px + var(--safe-t)); display:flex; align-items:center; gap:10px;
+    padding:10px 10px 10px 16px; border-radius:22px; max-width:520px; }
+  #top .t { flex:1; min-width:0; }
+  #top h1 { margin:0; font-size:17px; font-weight:700; letter-spacing:-.2px; }
+  #stats { font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .round { width:40px; height:40px; border-radius:50%; border:0; background:#E5E5EA; display:flex; align-items:center; justify-content:center; flex:none; font-weight:600; }
+  #acct.on { background:var(--blue); color:#fff; }
+
+  /* Right controls */
+  #ctl { position:fixed; z-index:1000; right:12px; top:calc(86px + var(--safe-t)); display:flex; flex-direction:column; border-radius:14px; overflow:hidden; }
+  #ctl button { width:44px; height:44px; border:0; background:transparent; display:flex; align-items:center; justify-content:center; }
+  #ctl hr { margin:0; border:0; height:1px; background:var(--line); }
+  #locBtn { color:var(--blue); }
+
+  /* Legend popover */
+  #info { position:fixed; z-index:1001; right:64px; top:calc(86px + var(--safe-t)); width:250px; border-radius:16px; padding:14px 16px; font-size:14px; }
+  #info .r { display:flex; align-items:center; gap:10px; margin:6px 0; }
+  #info p { margin:10px 0 0; color:var(--muted); font-size:13px; }
+  #info a { color:var(--blue); text-decoration:none; }
+  .dot { width:12px; height:12px; border-radius:50%; flex:none; display:inline-block; }
+
+  /* Bottom sheet */
+  #sheet { position:fixed; z-index:1002; left:0; right:0; bottom:0; background:#fff; border-radius:28px 28px 0 0;
+    box-shadow:0 -6px 30px rgba(0,0,0,.12); padding:8px 20px calc(20px + var(--safe-b)); max-height:85vh; overflow-y:auto; }
+  .grab { width:36px; height:5px; border-radius:3px; background:#D1D1D6; margin:0 auto 14px; }
+  #sheet h2 { margin:0; font-size:22px; font-weight:700; letter-spacing:-.3px; }
+  #sheet p.sub { margin:6px 0 16px; font-size:14px; color:var(--muted); }
+  .list { display:flex; flex-direction:column; border-radius:14px; background:var(--fill); overflow:hidden; }
+  .opt { display:flex; align-items:center; gap:12px; min-height:52px; padding:0 16px; border:0; border-bottom:1px solid var(--line); background:transparent; text-align:left; }
+  .opt:last-child { border-bottom:0; }
+  .opt span.l { flex:1; font-size:16px; }
+  .opt svg { visibility:hidden; }
+  .opt[aria-checked="true"] svg { visibility:visible; }
+  .btn { width:100%; height:50px; border:0; border-radius:14px; font-size:17px; font-weight:600; margin-top:12px; display:flex; align-items:center; justify-content:center; gap:8px; }
+  .btn.primary { background:var(--blue); color:#fff; }
+  .btn.primary:disabled { opacity:.5; }
+  .btn.gray { background:var(--fill); }
+  .btn.plain { background:transparent; color:var(--blue); height:44px; margin-top:4px; }
+  .btn.danger { background:transparent; color:#FF3B30; height:44px; margin-top:0; }
+  input[type=email] { width:100%; height:50px; border:0; border-radius:14px; background:var(--fill); padding:0 16px; font-size:17px; }
+  #turnstile { margin-top:12px; min-height:0; }
+  .fine { font-size:12px; color:var(--muted); margin-top:12px; text-align:center; }
+  .fine a { color:var(--muted); }
+
+  /* Toast + demo pill */
+  #toast { position:fixed; z-index:3000; left:50%; transform:translateX(-50%); top:calc(80px + var(--safe-t)); background:rgba(28,28,30,.92); color:#fff;
+    padding:10px 16px; border-radius:20px; font-size:14px; max-width:90vw; text-align:center; }
+  #demo { position:fixed; z-index:999; left:50%; transform:translateX(-50%); top:calc(80px + var(--safe-t)); background:#FFF4D6; color:#7A5A00;
+    font-size:12px; padding:5px 12px; border-radius:12px; white-space:nowrap; }
+
+  /* Map attribution sits above the sheet */
+  .leaflet-control-attribution { font-size:10px; }
+  .leaflet-bottom { bottom:var(--sheet); transition:bottom .2s; }
+  .leaflet-popup-content { font:14px/1.4 -apple-system,BlinkMacSystemFont,Inter,sans-serif; }
+
+  /* Wider screens: floating card on the left */
+  @media (min-width:760px) {
+    #sheet { left:16px; right:auto; bottom:16px; width:400px; border-radius:24px; padding-bottom:20px; }
+    .grab { display:none; }
+    .leaflet-bottom { bottom:0; }
+  }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Map of scorpion reports"></div>
+
+<header id="top" class="glass">
+  <div class="t">
+    <h1>Scorpion Map</h1>
+    <div id="stats">Arizona &amp; New Mexico</div>
+  </div>
+  <button id="acct" class="round" aria-label="Sign in">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+  </button>
+</header>
+
+<div id="ctl" class="glass">
+  <button id="locBtn" aria-label="Show my location"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.5L13 21z"/></svg></button>
+  <hr>
+  <button id="zin" aria-label="Zoom in"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <hr>
+  <button id="zout" aria-label="Zoom out"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+  <hr>
+  <button id="infoBtn" aria-label="Legend and info" aria-expanded="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+</div>
+
+<div id="info" class="glass hidden" role="dialog" aria-label="Legend">
+  <div id="legend"></div>
+  <p>Each dot is one home. Locations are rounded to about 0.6 mi to protect privacy. Reports come from residents and aren't verified.</p>
+  <p><a href="privacy.html">Privacy</a> · <a href="https://github.com/" id="srcLink">Source code</a></p>
+</div>
+
+<div id="demo" class="hidden">Demo mode · sample data, nothing is saved</div>
+
+<section id="sheet" aria-live="polite">
+  <div class="grab"></div>
+
+  <div id="vHome">
+    <h2 id="homeTitle">Scorpions in your home?</h2>
+    <p class="sub" id="homeSub">Tap the map where you live, or use your location. Your pin is rounded to about 0.6 mi, so your address stays private.</p>
+    <button id="addBtn" class="btn primary">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.5L13 21z"/></svg>
+      <span id="addLabel">Add my home</span>
+    </button>
+  </div>
+
+  <div id="vReport" class="hidden">
+    <h2 id="repTitle">Scorpions in your home?</h2>
+    <p class="sub">Your pin is rounded to about 0.6 mi, so your address stays private. One report per person. You can change it any time.</p>
+    <div class="list" id="opts" role="radiogroup" aria-label="How often do you see scorpions at home?"></div>
+    <button id="saveBtn" class="btn primary">Save report</button>
+    <button class="btn plain cancel">Cancel</button>
+    <button id="delBtn" class="btn danger hidden">Delete my report</button>
+  </div>
+
+  <div id="vSignin" class="hidden">
+    <h2>Sign in to save</h2>
+    <p class="sub">No password. We'll email you a one-time sign-in link. Your email is never shown on the map.</p>
+    <label for="email" class="hidden">Email</label>
+    <input id="email" type="email" placeholder="you@example.com" autocomplete="email" inputmode="email">
+    <div id="turnstile"></div>
+    <button id="sendBtn" class="btn primary">Email me a sign-in link</button>
+    <button id="googleBtn" class="btn gray hidden">Continue with Google</button>
+    <button class="btn plain cancel">Cancel</button>
+  </div>
+
+  <div id="vSent" class="hidden">
+    <h2>Check your email</h2>
+    <p class="sub">We sent a sign-in link to <b id="sentTo"></b>. Open it on this device. Your pin will be waiting.</p>
+    <button class="btn gray cancel">OK</button>
+  </div>
+
+  <div id="vAcct" class="hidden">
+    <h2>Your account</h2>
+    <p class="sub">Signed in as <b id="acctEmail"></b></p>
+    <button id="outBtn" class="btn gray">Sign out</button>
+    <button class="btn plain cancel">Close</button>
+  </div>
+
+  <p class="fine">Community reports, not verified. <a href="privacy.html">Privacy</a></p>
+</section>
+
+<div id="toast" class="hidden" role="status"></div>
+
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+{
+const CONFIG = Object.assign({ SUPABASE_URL: "", SUPABASE_ANON_KEY: "", TURNSTILE_SITE_KEY: "", ENABLE_GOOGLE: false, SOURCE_URL: "" }, window.SCORPION_CONFIG || {});
+const BBOX = { minLat: 31.3, maxLat: 37.0, minLng: -114.85, maxLng: -103.0 }; // must match schema.sql
+const STATUS = {
+  regular:    { label: "Yes, often",       short: "Often",        color: "#FF3B30" },
+  occasional: { label: "Once in a while",  short: "Occasionally", color: "#FF9500" },
+  none:       { label: "Never seen one",   short: "Never",        color: "#5AC8FA" }
+};
+const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
+
+const $ = id => document.getElementById(id);
+const round2 = v => Math.round(v * 100) / 100;
+const inBox = (lat, lng) => lat >= BBOX.minLat && lat <= BBOX.maxLat && lng >= BBOX.minLng && lng <= BBOX.maxLng;
+const store = { get(k){ try { return sessionStorage.getItem(k); } catch { return null; } },
+                set(k,v){ try { sessionStorage.setItem(k,v); } catch {} },
+                del(k){ try { sessionStorage.removeItem(k); } catch {} } };
+
+let sb = null, session = null, myReport = null, pending = null, pendingMarker = null, myMarker = null;
+let captchaToken = null, turnstileId = null, reports = [], picked = null;
+
+function toast(msg, ms = 3500) {
+  const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), ms);
+}
+
+// ---------- Map ----------
+const map = L.map("map", { zoomControl: false, attributionControl: true }).setView([34.0, -109.5], 6);
+map.attributionControl.setPrefix(false);
+if (L.maplibreGL) {
+  L.maplibreGL({ style: "https://tiles.openfreemap.org/styles/liberty" }).addTo(map);
+  map.attributionControl.addAttribution('<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>');
+} else {
+  toast("The map background didn't load. Please refresh.");
+}
+L.rectangle([[BBOX.minLat, BBOX.minLng], [BBOX.maxLat, BBOX.maxLng]], { color: "#8E8E93", weight: 1, fill: false, dashArray: "5 6", interactive: false }).addTo(map);
+const reportLayer = L.layerGroup().addTo(map);
+$("zin").onclick = () => map.zoomIn();
+$("zout").onclick = () => map.zoomOut();
+if (CONFIG.SOURCE_URL && /^https:\/\//.test(CONFIG.SOURCE_URL)) $("srcLink").href = CONFIG.SOURCE_URL; else $("srcLink").remove();
+
+// Keep map attribution above the bottom sheet
+new ResizeObserver(() => document.documentElement.style.setProperty("--sheet", $("sheet").offsetHeight + "px")).observe($("sheet"));
+
+// Legend + options
+for (const [k, s] of Object.entries(STATUS)) {
+  const r = document.createElement("div"); r.className = "r";
+  const d = document.createElement("span"); d.className = "dot"; d.style.background = s.color;
+  r.append(d, document.createTextNode(s.short)); $("legend").append(r);
+
+  const b = document.createElement("button");
+  b.className = "opt"; b.type = "button"; b.dataset.k = k;
+  b.setAttribute("role", "radio"); b.setAttribute("aria-checked", "false");
+  const d2 = d.cloneNode();
+  const l = document.createElement("span"); l.className = "l"; l.textContent = s.label;
+  b.append(d2, l);
+  b.insertAdjacentHTML("beforeend", '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#007AFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>');
+  b.onclick = () => setPicked(k);
+  $("opts").append(b);
+}
+function setPicked(k) {
+  picked = k;
+  document.querySelectorAll(".opt").forEach(o => o.setAttribute("aria-checked", String(o.dataset.k === k)));
+}
+
+$("infoBtn").onclick = () => {
+  const open = $("info").classList.toggle("hidden") === false;
+  $("infoBtn").setAttribute("aria-expanded", String(open));
+};
+
+function render() {
+  reportLayer.clearLayers();
+  let withScorpions = 0;
+  for (const r of reports) {
+    const s = STATUS[r.status]; if (!s) continue;
+    if (r.status !== "none") withScorpions++;
+    const m = L.circleMarker([r.lat, r.lng], { radius: 7, color: "#fff", weight: 2.5, fillColor: s.color, fillOpacity: 1 });
+    const box = document.createElement("div");
+    const b = document.createElement("b"); b.textContent = s.label;
+    const sm = document.createElement("div"); sm.style.cssText = "color:#6C6C70;font-size:12px";
+    sm.textContent = "Updated " + new Date(r.updated_at).toLocaleDateString();
+    box.append(b, sm); m.bindPopup(box);
+    reportLayer.addLayer(m);
+  }
+  if (myMarker) { map.removeLayer(myMarker); myMarker = null; }
+  if (myReport) myMarker = L.circleMarker([myReport.lat, myReport.lng], { radius: 13, color: "#007AFF", weight: 3, fill: false, interactive: false }).addTo(map);
+  $("stats").textContent = reports.length
+    ? `${reports.length.toLocaleString()} homes · ${withScorpions.toLocaleString()} with scorpions`
+    : "Arizona & New Mexico · be the first to report";
+  updateHome();
+}
+
+// ---------- Sheet views ----------
+const VIEWS = ["vHome", "vReport", "vSignin", "vSent", "vAcct"];
+function show(view) {
+  VIEWS.forEach(v => $(v).classList.toggle("hidden", v !== view));
+  if (view === "vSignin") setupCaptcha();
+  if (view === "vReport") {
+    setPicked(myReport ? myReport.status : null);
+    $("repTitle").textContent = myReport ? "Update your report" : "Scorpions in your home?";
+    $("delBtn").classList.toggle("hidden", !myReport);
+  }
+}
+function goHome() {
+  pending = null;
+  if (pendingMarker) { map.removeLayer(pendingMarker); pendingMarker = null; }
+  show("vHome");
+}
+document.querySelectorAll(".cancel").forEach(b => b.onclick = goHome);
+
+function updateHome() {
+  if (myReport && STATUS[myReport.status]) {
+    $("homeTitle").textContent = "Your report: " + STATUS[myReport.status].short;
+    $("homeSub").textContent = "Thanks for helping your neighbors. Tap the map to move your pin, or change your answer.";
+    $("addLabel").textContent = "Change my report";
+  } else {
+    $("homeTitle").textContent = "Scorpions in your home?";
+    $("homeSub").textContent = "Tap the map where you live, or use your location. Your pin is rounded to about 0.6 mi, so your address stays private.";
+    $("addLabel").textContent = "Add my home";
+  }
+}
+
+function startReport(lat, lng) {
+  if (!inBox(lat, lng)) return toast("This map covers Arizona and New Mexico only");
+  pending = { lat, lng };
+  if (pendingMarker) map.removeLayer(pendingMarker);
+  pendingMarker = L.circleMarker([lat, lng], { radius: 9, color: "#fff", weight: 3, fillColor: "#007AFF", fillOpacity: 1, interactive: false }).addTo(map);
+  if (!DEMO && !session) return show("vSignin");
+  show("vReport");
+}
+map.on("click", e => { $("info").classList.add("hidden"); startReport(e.latlng.lat, e.latlng.lng); });
+
+function locate(then) {
+  if (!navigator.geolocation) return toast("Location isn't available. Tap the map instead.");
+  navigator.geolocation.getCurrentPosition(
+    p => { map.setView([p.coords.latitude, p.coords.longitude], 13); then && then(p.coords.latitude, p.coords.longitude); },
+    () => toast("Couldn't get your location. Tap the map instead."),
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 }
+  );
+}
+$("locBtn").onclick = () => locate();
+$("addBtn").onclick = () => {
+  if (myReport) { pending = { lat: myReport.lat, lng: myReport.lng }; return show(DEMO || session ? "vReport" : "vSignin"); }
+  locate(startReport);
+};
+
+// ---------- Data ----------
+async function loadReports() {
+  if (DEMO) {
+    if (!reports.length) {
+      const centers = [[33.45, -112.07], [32.22, -110.97], [35.08, -106.65], [32.32, -106.76], [35.2, -111.65]];
+      const keys = Object.keys(STATUS);
+      for (let i = 0; i < 60; i++) {
+        const c = centers[i % centers.length];
+        reports.push({ lat: round2(c[0] + (Math.random() - .5) * .5), lng: round2(c[1] + (Math.random() - .5) * .6),
+          status: keys[Math.floor(Math.random() * 3)], updated_at: new Date().toISOString() });
+      }
+    }
+    return render();
+  }
+  const { data, error } = await sb.from("public_reports").select("lat,lng,status,updated_at").limit(20000);
+  if (error) { toast("Couldn't load reports. Please try again later."); return; }
+  reports = data || [];
+  render();
+}
+async function loadMine() {
+  myReport = null;
+  if (DEMO || !session) return render();
+  const { data } = await sb.from("reports").select("lat,lng,status").eq("user_id", session.user.id).maybeSingle();
+  myReport = data || null;
+  render();
+}
+
+$("saveBtn").onclick = async () => {
+  if (!picked) return toast("Pick an answer");
+  const point = pending || (myReport && { lat: myReport.lat, lng: myReport.lng });
+  if (!point) return toast("Tap the map where you live");
+  const row = { lat: round2(point.lat), lng: round2(point.lng), status: picked };
+  $("saveBtn").disabled = true;
+  if (DEMO) {
+    myReport = row;
+    reports = reports.filter(r => !r.mine).concat({ ...row, updated_at: new Date().toISOString(), mine: true });
+  } else {
+    const { error } = await sb.from("reports").upsert({ user_id: session.user.id, ...row }, { onConflict: "user_id" });
+    if (error) { $("saveBtn").disabled = false; return toast(/Too many/.test(error.message) ? "Please wait a few seconds before changing it again" : "Couldn't save. Please try again."); }
+    myReport = row;
+    await loadReports();
+  }
+  $("saveBtn").disabled = false;
+  goHome(); render();
+  toast("Thanks! Your report is on the map.");
+};
+
+$("delBtn").onclick = async () => {
+  if (DEMO) { reports = reports.filter(r => !r.mine); myReport = null; }
+  else {
+    const { error } = await sb.from("reports").delete().eq("user_id", session.user.id);
+    if (error) return toast("Couldn't delete. Please try again.");
+    myReport = null; await loadReports();
+  }
+  goHome(); render(); toast("Your report was deleted");
+};
+
+// ---------- Auth ----------
+const ACCT_ICON = $("acct").innerHTML;
+function updateAuthUI() {
+  const on = !!session;
+  $("acct").classList.toggle("on", on);
+  $("acct").setAttribute("aria-label", on ? "Account" : "Sign in");
+  if (on) $("acct").textContent = (session.user.email || "?").charAt(0).toUpperCase();
+  else $("acct").innerHTML = ACCT_ICON;
+}
+$("acct").onclick = () => {
+  if (DEMO) return toast("Demo mode: sign-in turns on after setup");
+  if (session) { $("acctEmail").textContent = session.user.email || ""; show("vAcct"); }
+  else show("vSignin");
+};
+$("outBtn").onclick = async () => { await sb.auth.signOut(); goHome(); toast("Signed out"); };
+
+$("sendBtn").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Enter a valid email");
+  if (CONFIG.TURNSTILE_SITE_KEY && !captchaToken) return toast("Please complete the quick check above");
+  $("sendBtn").disabled = true;
+  if (pending) store.set("pendingPoint", JSON.stringify(pending));
+  const { error } = await sb.auth.signInWithOtp({
+    email, options: { emailRedirectTo: location.origin + location.pathname, captchaToken: captchaToken || undefined }
+  });
+  $("sendBtn").disabled = false;
+  resetCaptcha();
+  if (error) return toast(/rate|limit/i.test(error.message) ? "Too many attempts. Try again in a few minutes." : error.message);
+  $("sentTo").textContent = email;
+  show("vSent");
+};
+$("googleBtn").onclick = async () => {
+  if (pending) store.set("pendingPoint", JSON.stringify(pending));
+  await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+};
+
+function setupCaptcha() {
+  if (!CONFIG.TURNSTILE_SITE_KEY || turnstileId !== null || !window.turnstile) return;
+  turnstileId = turnstile.render("#turnstile", {
+    sitekey: CONFIG.TURNSTILE_SITE_KEY, appearance: "interaction-only",
+    callback: t => { captchaToken = t; }, "expired-callback": () => { captchaToken = null; }
+  });
+}
+function resetCaptcha() { captchaToken = null; if (turnstileId !== null && window.turnstile) turnstile.reset(turnstileId); }
+
+// ---------- Start ----------
+(async function init() {
+  updateHome();
+  if (DEMO) { $("demo").classList.remove("hidden"); return loadReports(); }
+  if (CONFIG.ENABLE_GOOGLE) $("googleBtn").classList.remove("hidden");
+  if (CONFIG.TURNSTILE_SITE_KEY) {
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.async = true; s.onload = () => { if (!$("vSignin").classList.contains("hidden")) setupCaptcha(); };
+    document.head.append(s);
+  }
+  sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+  const { data } = await sb.auth.getSession();
+  session = data.session;
+  updateAuthUI();
+  sb.auth.onAuthStateChange(async (_e, s) => {
+    const wasIn = !!session; session = s; updateAuthUI();
+    if (!!s !== wasIn) await loadMine();
+    const saved = store.get("pendingPoint");
+    if (session && saved) { store.del("pendingPoint"); try { const p = JSON.parse(saved); startReport(p.lat, p.lng); } catch {} }
+  });
+  await loadReports();
+  await loadMine();
+})();
+}
+</script>
+</body>
+</html>
