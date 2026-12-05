@@ -85,6 +85,19 @@
   .leaflet-popup-content { font:14px/1.4 -apple-system,BlinkMacSystemFont,Inter,sans-serif; }
 
   /* Wider screens: floating card on the left */
+
+  /* About dialog */
+  #about { position:fixed; inset:0; z-index:4000; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; padding:16px; }
+  #about .box { background:#fff; border-radius:24px; max-width:440px; width:100%; max-height:calc(100vh - 32px); overflow-y:auto; padding:24px 22px 18px; box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  #about h2 { margin:0 0 10px; font-size:24px; letter-spacing:-.4px; }
+  #about p { margin:0 0 12px; font-size:16px; color:#3A3A3C; }
+  #about ul { margin:4px 0 14px; padding-left:20px; color:#3A3A3C; font-size:15px; }
+  #about li { margin:4px 0; }
+  #about .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:14px; margin:0 0 14px; }
+  #about .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .linkbtn { border:0; background:none; padding:0; color:inherit; text-decoration:underline; font:inherit; cursor:pointer; }
+  #info .linkbtn { color:var(--blue); text-decoration:none; }
+
   @media (min-width:760px) {
     #sheet { left:16px; right:auto; bottom:16px; width:400px; border-radius:24px; padding-bottom:20px; }
     .grab { display:none; }
@@ -119,7 +132,7 @@
 <div id="info" class="glass hidden" role="dialog" aria-label="Legend">
   <div id="legend"></div>
   <p>Each dot is one home. Locations are rounded to about 0.6 mi to protect privacy. Reports come from residents and aren't verified.</p>
-  <p><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="https://github.com/" id="srcLink">Source code</a></p>
+  <p><button class="linkbtn openAbout">About</button> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="https://github.com/" id="srcLink">Source code</a></p>
 </div>
 
 <div id="demo" class="hidden">Demo mode · sample data, nothing is saved</div>
@@ -164,8 +177,31 @@
     <button class="btn plain cancel">Close</button>
   </div>
 
-  <p class="fine">Reported by neighbors, not verified. <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></p>
+  <p class="fine">Reported by neighbors, not verified. <button class="linkbtn openAbout">About</button> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></p>
 </section>
+
+<div id="about" class="hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+  <div class="box">
+    <h2 id="aboutTitle">Why I made this map</h2>
+    <p>My family has moved a lot around Arizona. Every time we looked at a new place, the same question came up, and no listing ever answered it: <b>are there scorpions in this house?</b></p>
+    <p>They're not everywhere. One home gets them every week, and a house a few streets away never sees one. The neighbors know, but there's no easy way to ask them before you sign a lease or buy.</p>
+    <p>So I built Scorpion Map. People in Arizona and New Mexico mark how often they find scorpions at home, and over time the map shows where they're common and where they're rare.</p>
+    <div class="legend">
+      <span><i class="dot" style="background:#FF3B30"></i>Often</span>
+      <span><i class="dot" style="background:#FF9500"></i>Once in a while</span>
+      <span><i class="dot" style="background:#5AC8FA"></i>Never</span>
+    </div>
+    <ul>
+      <li>It's free, with no ads.</li>
+      <li>Your pin is rounded to about 0.6 mi, so no one can find your exact address.</li>
+      <li>Your name and email are never shown. One report per person.</li>
+      <li>"Never" reports matter too. They show where it's safe.</li>
+    </ul>
+    <p style="font-size:14px;color:#6C6C70">Reports come from neighbors and aren't verified. Please add yours. Every pin makes the map more useful for the next family that moves.</p>
+    <button id="aboutAdd" class="btn primary">Add my home</button>
+    <button id="aboutClose" class="btn plain">Explore the map</button>
+  </div>
+</div>
 
 <div id="toast" class="hidden" role="status"></div>
 
@@ -437,6 +473,23 @@ $("googleBtn").onclick = async () => {
   const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
   if (error) { $("googleBtn").disabled = false; toast("Google sign-in isn't available right now. Please try again."); }
 };
+
+
+// ---------- About dialog (shown once on first visit, then from the About links) ----------
+function openAbout() { $("about").classList.remove("hidden"); $("info").classList.add("hidden"); $("aboutClose").focus(); }
+function closeAbout() {
+  $("about").classList.add("hidden");
+  try { localStorage.setItem("aboutSeen", "1"); } catch {}
+}
+document.querySelectorAll(".openAbout").forEach(b => b.onclick = openAbout);
+$("aboutClose").onclick = closeAbout;
+$("aboutAdd").onclick = () => { closeAbout(); $("addBtn").click(); };
+$("about").addEventListener("click", e => { if (e.target.id === "about") closeAbout(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("about").classList.contains("hidden")) closeAbout(); });
+(function firstVisit() {
+  let seen = null; try { seen = localStorage.getItem("aboutSeen"); } catch {}
+  if (!seen && !store.get("pendingPoint")) openAbout();
+})();
 
 // ---------- Start ----------
 (async function init() {
