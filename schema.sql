@@ -1,28 +1,44 @@
--- Scorpion Map — run once in Supabase → SQL Editor
+-- Scorpion Map — full schema for a NEW Supabase project. Run once in SQL Editor.
+-- (Projects created with the first version: run migrations/002_multiple_homes.sql instead.)
 
 create table if not exists public.reports (
-  user_id    uuid primary key default auth.uid() references auth.users(id) on delete cascade, -- one report per account
-  lat        double precision not null,
-  lng        double precision not null,
-  status     text not null check (status in ('regular', 'occasional', 'none')),
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  lat         double precision not null,
+  lng         double precision not null,
+  status      text not null check (status in ('regular', 'occasional', 'none')),
+  lived_until smallint check (lived_until is null or lived_until between 1950 and 2100), -- null = lives there now
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
   constraint in_az_nm check (lat between 31.3 and 37.0 and lng between -114.85 and -103.0)
 );
 
--- Privacy + anti-abuse: round to ~1 km, owner comes from the session, throttle edits
+-- One report per person per ~1 km cell; one "current" home per person
+create unique index if not exists reports_user_cell on public.reports (user_id, lat, lng);
+create unique index if not exists reports_user_current on public.reports (user_id) where lived_until is null;
+
+-- Rounding (~1 km), owner from session, max 5 homes, throttling, valid years
 create or replace function public.reports_before_write()
 returns trigger language plpgsql as $$
 begin
   new.lat := round(new.lat::numeric, 2)::double precision;
   new.lng := round(new.lng::numeric, 2)::double precision;
+  if new.lived_until is not null and new.lived_until > extract(year from now())::int then
+    raise exception 'Year cannot be in the future';
+  end if;
   if tg_op = 'INSERT' then
     new.user_id := auth.uid();
+    if (select count(*) from public.reports where user_id = new.user_id) >= 5 then
+      raise exception 'Limit of 5 homes reached';
+    end if;
+    if exists (select 1 from public.reports where user_id = new.user_id and created_at > now() - interval '10 seconds') then
+      raise exception 'Too many updates, try again shortly';
+    end if;
     new.created_at := now();
   else
     new.user_id := old.user_id;
     new.created_at := old.created_at;
-    if old.updated_at > now() - interval '30 seconds' then
+    if old.updated_at > now() - interval '10 seconds' then
       raise exception 'Too many updates, try again shortly';
     end if;
   end if;
@@ -35,7 +51,7 @@ create trigger reports_before_write
   before insert or update on public.reports
   for each row execute function public.reports_before_write();
 
--- Row Level Security: each person sees and edits only their own row
+-- Row Level Security: each person sees and edits only their own rows
 alter table public.reports enable row level security;
 
 create policy "read own"   on public.reports for select to authenticated using (user_id = auth.uid());
@@ -49,6 +65,6 @@ grant select, insert, update, delete on public.reports to authenticated;
 
 -- Public map data without user ids or emails
 create or replace view public.public_reports as
-  select lat, lng, status, updated_at from public.reports;
+  select lat, lng, status, updated_at, lived_until from public.reports;
 
 grant select on public.public_reports to anon, authenticated;

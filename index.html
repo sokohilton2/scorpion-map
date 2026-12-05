@@ -86,6 +86,17 @@
   .opt span.l { flex:1; font-size:16px; }
   .opt svg { visibility:hidden; }
   .opt[aria-checked="true"] svg { visibility:visible; }
+  .seg { display:flex; background:var(--fill); border-radius:10px; padding:2px; margin-top:12px; }
+  .segb { flex:1; border:0; background:transparent; height:36px; border-radius:8px; font-size:14px; font-weight:500; }
+  .segb[aria-checked="true"] { background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.14); font-weight:600; }
+  .until { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:15px; }
+  .until select { font:inherit; font-size:16px; border:0; background:var(--fill); border-radius:10px; padding:8px 10px; }
+  .hint { margin:8px 0 0; font-size:13px; color:var(--muted); }
+  .label { margin:4px 0 8px; font-size:13px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.02em; }
+  .mine { display:flex; align-items:center; gap:12px; min-height:50px; padding:0 16px; border:0; border-bottom:1px solid var(--line); background:transparent; text-align:left; width:100%; font-size:15px; }
+  .mine:last-child { border-bottom:0; }
+  .mine .l { flex:1; }
+  .mine small { color:var(--muted); }
   .btn { width:100%; height:50px; border:0; border-radius:14px; font-size:17px; font-weight:600; margin-top:12px; display:flex; align-items:center; justify-content:center; gap:8px; }
   .btn.primary { background:var(--blue); color:#fff; }
   .btn.primary:disabled { opacity:.5; }
@@ -194,16 +205,22 @@
 
   <div id="vReport" class="hidden">
     <h2 id="repTitle">Scorpions in your home?</h2>
-    <p class="sub">Your pin is rounded to about 0.6 mi, so your address stays private. One report per person. You can change it any time.</p>
+    <p class="sub">Your pin is rounded to about 0.6 mi, so your address stays private. Add up to 5 homes: where you live now and where you used to live.</p>
     <div class="list" id="opts" role="radiogroup" aria-label="How often do you see scorpions at home?"></div>
+    <div class="seg" role="radiogroup" aria-label="Do you live here now?">
+      <button type="button" class="segb" data-now="1" role="radio">I live here now</button>
+      <button type="button" class="segb" data-now="0" role="radio">I used to live here</button>
+    </div>
+    <label id="untilRow" class="until hidden">Lived here until <select id="untilYear"></select></label>
+    <p id="whenHint" class="hint hidden"></p>
     <button id="saveBtn" class="btn primary">Save report</button>
     <button class="btn plain cancel">Cancel</button>
-    <button id="delBtn" class="btn danger hidden">Delete my report</button>
+    <button id="delBtn" class="btn danger hidden">Delete this report</button>
   </div>
 
   <div id="vSignin" class="hidden">
     <h2>Sign in to save</h2>
-    <p class="sub">One account, one report. This keeps the map free of spam. Your name and email are never shown on the map.</p>
+    <p class="sub">One account, up to 5 homes. This keeps the map free of spam. Your name and email are never shown on the map.</p>
     <div id="gsiBtn" style="display:flex;justify-content:center;min-height:44px;margin-top:12px"></div>
     <button id="googleBtn" class="btn google hidden">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
@@ -216,6 +233,8 @@
   <div id="vAcct" class="hidden">
     <h2>Your account</h2>
     <p class="sub">Signed in as <b id="acctEmail"></b></p>
+    <p id="myListTitle" class="label"></p>
+    <div class="list" id="myList"></div>
     <button id="outBtn" class="btn gray">Sign out</button>
     <button class="btn plain cancel">Close</button>
   </div>
@@ -237,7 +256,7 @@
     <ul>
       <li>It's free, with no ads.</li>
       <li>Your pin is rounded to about 0.6 mi, so no one can find your exact address.</li>
-      <li>Your name and email are never shown. One report per person.</li>
+      <li>Your name and email are never shown. Each person can add up to 5 homes: where they live now and where they used to live.</li>
       <li>"Never" reports matter too. They show where it's safe.</li>
     </ul>
     <p style="font-size:14px;color:#6C6C70">Reports come from neighbors and aren't verified. Please add yours. Every pin makes the map more useful for the next family that moves.</p>
@@ -273,7 +292,11 @@ const store = { get(k){ try { return sessionStorage.getItem(k); } catch { return
                 set(k,v){ try { sessionStorage.setItem(k,v); } catch {} },
                 del(k){ try { sessionStorage.removeItem(k); } catch {} } };
 
-let sb = null, session = null, myReport = null, pending = null, pendingMarker = null, myMarker = null;
+let sb = null, session = null, myReports = [], editing = null, pending = null, pendingMarker = null, myLayer = null;
+const MAX_HOMES = 5, THIS_YEAR = new Date().getFullYear();
+const cellKey = (lat, lng) => round2(lat).toFixed(2) + "," + round2(lng).toFixed(2);
+const mineAt = (lat, lng) => myReports.find(r => cellKey(r.lat, r.lng) === cellKey(lat, lng));
+let liveNow = true;
 let reports = [], picked = null;
 
 function toast(msg, ms = 3500) {
@@ -315,6 +338,16 @@ for (const [k, s] of Object.entries(STATUS)) {
   b.onclick = () => setPicked(k);
   $("opts").append(b);
 }
+for (let y = THIS_YEAR; y >= 1960; y--) { const o = document.createElement("option"); o.value = y; o.textContent = y; $("untilYear").append(o); }
+document.querySelectorAll(".segb").forEach(b => b.onclick = () => setWhen(b.dataset.now === "1"));
+function setWhen(now) {
+  liveNow = now;
+  document.querySelectorAll(".segb").forEach(b => b.setAttribute("aria-checked", String((b.dataset.now === "1") === now)));
+  $("untilRow").classList.toggle("hidden", now);
+  const other = myReports.find(r => r.lived_until == null && r !== editing);
+  const hint = now && other ? `Your other current home will be marked as "lived there until ${THIS_YEAR}".` : "";
+  $("whenHint").textContent = hint; $("whenHint").classList.toggle("hidden", !hint);
+}
 function setPicked(k) {
   picked = k;
   document.querySelectorAll(".opt").forEach(o => o.setAttribute("aria-checked", String(o.dataset.k === k)));
@@ -331,16 +364,30 @@ function render() {
   for (const r of reports) {
     const s = STATUS[r.status]; if (!s) continue;
     if (r.status !== "none") withScorpions++;
-    const m = L.circleMarker([r.lat, r.lng], { radius: 7, color: "#fff", weight: 2.5, fillColor: s.color, fillOpacity: 1 });
+    const past = r.lived_until != null;
+    const m = L.circleMarker([r.lat, r.lng], past
+      ? { radius: 6, color: "#fff", weight: 2, fillColor: s.color, fillOpacity: .45, opacity: .8 }
+      : { radius: 7, color: "#fff", weight: 2.5, fillColor: s.color, fillOpacity: 1 });
     const box = document.createElement("div");
     const b = document.createElement("b"); b.textContent = s.label;
+    const w = document.createElement("div"); w.style.cssText = "font-size:13px;margin-top:2px";
+    w.textContent = past ? `Lived here until ${r.lived_until}` : "Lives here now";
     const sm = document.createElement("div"); sm.style.cssText = "color:#6C6C70;font-size:12px";
     sm.textContent = "Updated " + new Date(r.updated_at).toLocaleDateString();
-    box.append(b, sm); m.bindPopup(box);
+    box.append(b, w, sm);
+    const mine = mineAt(r.lat, r.lng);
+    if (mine) {
+      const e = document.createElement("button"); e.className = "linkbtn";
+      e.style.cssText = "display:block;margin-top:6px;color:#007AFF;text-decoration:none;font-weight:600";
+      e.textContent = "Edit my report";
+      e.onclick = () => { map.closePopup(); startReport(mine.lat, mine.lng); };
+      box.append(e);
+    }
+    m.bindPopup(box);
     reportLayer.addLayer(m);
   }
-  if (myMarker) { map.removeLayer(myMarker); myMarker = null; }
-  if (myReport) myMarker = L.circleMarker([myReport.lat, myReport.lng], { radius: 13, color: "#007AFF", weight: 3, fill: false, interactive: false }).addTo(map);
+  if (myLayer) map.removeLayer(myLayer);
+  myLayer = L.layerGroup(myReports.map(r => L.circleMarker([r.lat, r.lng], { radius: 13, color: "#007AFF", weight: 3, fill: false, interactive: false, opacity: r.lived_until == null ? 1 : .55 }))).addTo(map);
   setCounter(reports.length, withScorpions);
   updateHome();
 }
@@ -350,24 +397,30 @@ const VIEWS = ["vHome", "vReport", "vSignin", "vAcct"];
 function show(view) {
   VIEWS.forEach(v => $(v).classList.toggle("hidden", v !== view));
   if (view === "vSignin") renderGoogleButton();
+  if (view === "vAcct") renderMyList();
   if (view === "vReport") {
-    setPicked(myReport ? myReport.status : null);
-    $("repTitle").textContent = myReport ? "Update your report" : "Scorpions in your home?";
-    $("delBtn").classList.toggle("hidden", !myReport);
+    setPicked(editing ? editing.status : null);
+    $("untilYear").value = String(editing && editing.lived_until ? editing.lived_until : THIS_YEAR);
+    setWhen(editing ? editing.lived_until == null : !myReports.some(r => r.lived_until == null));
+    $("repTitle").textContent = editing ? "Update this report" : (myReports.length ? "Add another home" : "Scorpions in your home?");
+    $("delBtn").classList.toggle("hidden", !editing);
   }
 }
 function goHome() {
-  pending = null;
+  pending = null; editing = null;
   if (pendingMarker) { map.removeLayer(pendingMarker); pendingMarker = null; }
   show("vHome");
 }
 document.querySelectorAll(".cancel").forEach(b => b.onclick = goHome);
 
 function updateHome() {
-  if (myReport && STATUS[myReport.status]) {
-    $("homeTitle").textContent = "Your report: " + STATUS[myReport.status].short;
-    $("homeSub").textContent = "Thanks for helping your neighbors. Tap the map to move your pin, or change your answer.";
-    $("addLabel").textContent = "Change my report";
+  const n = myReports.length;
+  if (n) {
+    $("homeTitle").textContent = `You've mapped ${n} home${n > 1 ? "s" : ""}`;
+    $("homeSub").textContent = n < MAX_HOMES
+      ? "Thanks for helping your neighbors! Lived somewhere else in AZ or NM? Search the address or tap the map to add it. Tap a blue-ringed pin to edit."
+      : "Thanks for helping your neighbors! You've added the maximum of 5 homes. Tap a blue-ringed pin to edit one.";
+    $("addLabel").textContent = n < MAX_HOMES ? "Add another home" : "Manage my homes";
   } else {
     $("homeTitle").textContent = "Scorpions in your home?";
     $("homeSub").textContent = "Tap the map where you live, or use your location. Your pin is rounded to about 0.6 mi, so your address stays private.";
@@ -377,10 +430,15 @@ function updateHome() {
 
 function startReport(lat, lng) {
   if (!inBox(lat, lng)) return toast("This map covers Arizona and New Mexico only");
+  if (!DEMO && session) {
+    editing = mineAt(lat, lng) || null;
+    if (!editing && myReports.length >= MAX_HOMES) return toast("You can add up to 5 homes. Edit or delete one first.");
+  }
   pending = { lat, lng };
   if (pendingMarker) map.removeLayer(pendingMarker);
   pendingMarker = L.circleMarker([lat, lng], { radius: 9, color: "#fff", weight: 3, fillColor: "#007AFF", fillOpacity: 1, interactive: false }).addTo(map);
   if (!DEMO && !session) return show("vSignin");
+  if (DEMO) editing = mineAt(lat, lng) || null;
   show("vReport");
 }
 map.on("click", e => { $("info").classList.add("hidden"); startReport(e.latlng.lat, e.latlng.lng); });
@@ -395,7 +453,8 @@ function locate(then) {
 }
 $("locBtn").onclick = () => locate();
 $("addBtn").onclick = () => {
-  if (myReport) { pending = { lat: myReport.lat, lng: myReport.lng }; return show(DEMO || session ? "vReport" : "vSignin"); }
+  if (myReports.length >= MAX_HOMES) return DEMO ? toast("Tap a blue-ringed pin to edit it") : ($("acctEmail").textContent = session.user.email || "", show("vAcct"));
+  if (myReports.length) { $("q").focus(); return toast("Search the address or tap the map to add another home"); }
   locate(startReport);
 };
 
@@ -408,50 +467,71 @@ async function loadReports() {
       for (let i = 0; i < 60; i++) {
         const c = centers[i % centers.length];
         reports.push({ lat: round2(c[0] + (Math.random() - .5) * .5), lng: round2(c[1] + (Math.random() - .5) * .6),
-          status: keys[Math.floor(Math.random() * 3)], updated_at: new Date().toISOString() });
+          status: keys[Math.floor(Math.random() * 3)], updated_at: new Date().toISOString(),
+          lived_until: Math.random() < .25 ? THIS_YEAR - 1 - Math.floor(Math.random() * 8) : null });
       }
     }
     return render();
   }
-  const { data, error } = await sb.from("public_reports").select("lat,lng,status,updated_at").limit(20000);
+  const { data, error } = await sb.from("public_reports").select("lat,lng,status,updated_at,lived_until").limit(20000);
   if (error) { toast("Couldn't load reports. Please try again later."); return; }
   reports = data || [];
   render();
 }
 async function loadMine() {
-  myReport = null;
-  if (DEMO || !session) return render();
-  const { data } = await sb.from("reports").select("lat,lng,status").eq("user_id", session.user.id).maybeSingle();
-  myReport = data || null;
+  if (DEMO) return render();
+  myReports = [];
+  if (!session) return render();
+  const { data } = await sb.from("reports").select("id,lat,lng,status,lived_until").eq("user_id", session.user.id).order("created_at");
+  myReports = data || [];
   render();
 }
 
 $("saveBtn").onclick = async () => {
   if (!picked) return toast("Pick an answer");
-  const point = pending || (myReport && { lat: myReport.lat, lng: myReport.lng });
+  const point = editing || pending;
   if (!point) return toast("Tap the map where you live");
-  const row = { lat: round2(point.lat), lng: round2(point.lng), status: picked };
+  const lived_until = liveNow ? null : Number($("untilYear").value);
+  const row = { lat: round2(point.lat), lng: round2(point.lng), status: picked, lived_until };
+  const otherCurrent = liveNow ? myReports.find(r => r.lived_until == null && r !== editing) : null;
   $("saveBtn").disabled = true;
   if (DEMO) {
-    myReport = row;
-    reports = reports.filter(r => !r.mine).concat({ ...row, updated_at: new Date().toISOString(), mine: true });
+    if (otherCurrent) { otherCurrent.lived_until = THIS_YEAR; const pr = reports.find(r => r.mineRef === otherCurrent); if (pr) pr.lived_until = THIS_YEAR; }
+    if (editing) { Object.assign(editing, row); const pr = reports.find(r => r.mineRef === editing); if (pr) Object.assign(pr, row, { updated_at: new Date().toISOString() }); }
+    else { const mine = { ...row }; myReports.push(mine); reports.push({ ...row, updated_at: new Date().toISOString(), mineRef: mine }); }
   } else {
-    const { error } = await sb.from("reports").upsert({ user_id: session.user.id, ...row }, { onConflict: "user_id" });
-    if (error) { $("saveBtn").disabled = false; return toast(/Too many/.test(error.message) ? "Please wait a few seconds before changing it again" : "Couldn't save. Please try again."); }
-    myReport = row;
+    const fail = e => {
+      $("saveBtn").disabled = false;
+      const m = e.message || "";
+      toast(/Too many/.test(m) ? "Please wait a few seconds and try again"
+        : /Limit of 5/.test(m) ? "You can add up to 5 homes. Edit or delete one first."
+        : /reports_user_cell|duplicate/.test(m) ? "You already have a report in this area. Tap your blue-ringed pin to edit it."
+        : "Couldn't save. Please try again.");
+    };
+    if (otherCurrent) {
+      const { error } = await sb.from("reports").update({ lived_until: THIS_YEAR }).eq("id", otherCurrent.id);
+      if (error) return fail(error);
+    }
+    const { error } = editing
+      ? await sb.from("reports").update(row).eq("id", editing.id)
+      : await sb.from("reports").insert(row);
+    if (error) { await loadMine(); return fail(error); }
+    await loadMine();
     await loadReports();
   }
   $("saveBtn").disabled = false;
+  const wasEdit = !!editing;
   goHome(); render();
-  toast("Thanks! Your report is on the map.");
+  toast(wasEdit ? "Your report was updated." : "Thanks! Your report is on the map.");
 };
 
 $("delBtn").onclick = async () => {
-  if (DEMO) { reports = reports.filter(r => !r.mine); myReport = null; }
+  if (!editing) return goHome();
+  if (DEMO) { const ed = editing; reports = reports.filter(r => r.mineRef !== ed); myReports = myReports.filter(r => r !== ed); }
   else {
-    const { error } = await sb.from("reports").delete().eq("user_id", session.user.id);
+    const { error } = await sb.from("reports").delete().eq("id", editing.id);
     if (error) return toast("Couldn't delete. Please try again.");
-    myReport = null; await loadReports();
+    await loadMine(); await loadReports();
   }
   goHome(); render(); toast("Your report was deleted");
 };
@@ -470,6 +550,21 @@ $("acct").onclick = () => {
   if (session) { $("acctEmail").textContent = session.user.email || ""; show("vAcct"); }
   else show("vSignin");
 };
+function renderMyList() {
+  const list = $("myList"); list.textContent = "";
+  $("myListTitle").textContent = `Your homes · ${myReports.length} of ${MAX_HOMES}`;
+  if (!myReports.length) { const d = document.createElement("div"); d.className = "hint"; d.style.padding = "12px 16px"; d.textContent = "No homes yet. Tap the map to add one."; list.append(d); return; }
+  for (const r of myReports) {
+    const s = STATUS[r.status]; if (!s) continue;
+    const b = document.createElement("button"); b.className = "mine"; b.type = "button";
+    const d = document.createElement("span"); d.className = "dot"; d.style.background = s.color;
+    const l = document.createElement("span"); l.className = "l"; l.textContent = s.short + " ";
+    const sm = document.createElement("small"); sm.textContent = r.lived_until == null ? "· live here now" : `· until ${r.lived_until}`;
+    l.append(sm); b.append(d, l, document.createTextNode("›"));
+    b.onclick = () => { map.setView([r.lat, r.lng], 14); startReport(r.lat, r.lng); };
+    list.append(b);
+  }
+}
 $("outBtn").onclick = async () => { await sb.auth.signOut(); goHome(); toast("Signed out"); };
 
 
@@ -504,9 +599,11 @@ async function renderGoogleButton() {
   });
 }
 async function onGoogleCredential(resp) {
-  const { error } = await sb.auth.signInWithIdToken({ provider: "google", token: resp.credential, nonce: rawNonce });
+  const { data, error } = await sb.auth.signInWithIdToken({ provider: "google", token: resp.credential, nonce: rawNonce });
   if (error) { toast("Couldn't sign in with Google. Please try again."); renderGoogleButton(); return; }
-  if (pending) show("vReport"); else goHome();
+  session = data.session; updateAuthUI();
+  await loadMine();
+  if (pending) startReport(pending.lat, pending.lng); else goHome();
 }
 
 $("googleBtn").onclick = async () => {

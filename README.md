@@ -3,7 +3,7 @@
 A community map where people in **Arizona and New Mexico** report whether scorpions get into their homes. Tap your home on the map, pick an answer, and see what your neighbors report.
 
 - **No passwords.** Sign-in is "Continue with Google", handled by [Supabase Auth](https://supabase.com/docs/guides/auth). The site never sees or stores a password.
-- **Spam protection.** A Google account is required to post, each account gets one report, edits are throttled, and the database only accepts points inside AZ/NM.
+- **Spam protection.** A Google account is required to post. Each person can map up to 5 homes (where they live now and where they used to live), with one report per ~1 km cell and only one current home. Edits are throttled, and the database only accepts points inside AZ/NM.
 - **Privacy by design.** Locations are rounded to ~1 km (0.6 mi) **in the database**, and the public map never shows names, emails, or user IDs.
 - **Free to run.** Static site on Cloudflare Pages, Supabase free tier, and [OpenFreeMap](https://openfreemap.org) tiles (no API key).
 
@@ -23,7 +23,8 @@ No build step. It's plain HTML, CSS, and JavaScript.
 | --- | --- |
 | `index.html` | The whole app |
 | `config.js` | Public settings (Supabase URL and publishable/anon key) |
-| `schema.sql` | Database table, privacy rounding, rate limit, and security rules |
+| `schema.sql` | Database table, privacy rounding, rate limit, and security rules (new projects) |
+| `migrations/` | Upgrades for projects created with an earlier schema |
 | `privacy.html` | Privacy page (replace the contact email) |
 | `favicon.svg` | Site icon |
 
@@ -40,7 +41,7 @@ While `config.js` is empty, the site runs in **demo mode** with random sample pi
 
 ## How the data is protected
 
-- `reports` has one row per user (`user_id` is the primary key). Re-submitting replaces your previous answer.
+- `reports` allows up to 5 rows per user, one per rounded location (unique `user_id, lat, lng`), and one current home (`lived_until is null`). Past homes store the last year lived there.
 - A trigger rounds `lat`/`lng` to 2 decimals, sets `user_id` from the session, and blocks edits made within 30 seconds of the last one.
 - A check constraint rejects points outside the AZ + NM bounding box.
 - Row Level Security lets people read and change only their own row. The public map reads the `public_reports` view, which exposes only `lat`, `lng`, `status`, and `updated_at`.
