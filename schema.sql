@@ -19,7 +19,9 @@ create unique index if not exists reports_user_current on public.reports (user_i
 
 -- Rounding (~1 km), owner from session, max 5 homes, throttling, valid years
 create or replace function public.reports_before_write()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql
+set search_path = ''
+as $$
 begin
   new.lat := round(new.lat::numeric, 2)::double precision;
   new.lng := round(new.lng::numeric, 2)::double precision;
@@ -28,6 +30,10 @@ begin
   end if;
   if tg_op = 'INSERT' then
     new.user_id := auth.uid();
+    if new.user_id is null then
+      raise exception 'Not signed in';
+    end if;
+    perform pg_advisory_xact_lock(hashtext(new.user_id::text));
     if (select count(*) from public.reports where user_id = new.user_id) >= 5 then
       raise exception 'Limit of 5 homes reached';
     end if;
@@ -62,9 +68,11 @@ create policy "delete own" on public.reports for delete to authenticated using (
 -- Explicit grants (works whether or not "Grant API access to new tables automatically" is on)
 revoke all on public.reports from anon;
 grant select, insert, update, delete on public.reports to authenticated;
+revoke truncate, references, trigger on public.reports from authenticated;
 
 -- Public map data without user ids or emails
 create or replace view public.public_reports as
-  select lat, lng, status, updated_at, lived_until from public.reports;
+  select lat, lng, status, (updated_at at time zone 'UTC')::date as updated_at, lived_until
+  from public.reports;
 
 grant select on public.public_reports to anon, authenticated;

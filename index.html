@@ -307,8 +307,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <script>
 {
 const CONFIG = Object.assign({ SUPABASE_URL: "", SUPABASE_ANON_KEY: "", GOOGLE_CLIENT_ID: "", SOURCE_URL: "" }, window.SCORPION_CONFIG || {});
@@ -349,6 +349,10 @@ const mineAt = (lat, lng) => myReports.find(r => cellKey(r.lat, r.lng) === cellK
 let liveNow = true;
 let reports = [], picked = null;
 
+function fmtDay(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v));
+  return (m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(v)).toLocaleDateString();
+}
 function toast(msg, ms = 3500) {
   const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), ms);
@@ -365,7 +369,7 @@ if (L.maplibreGL) {
   toast("The map background didn't load. Please refresh.");
 }
 // Grey out everything outside the served states
-fetch("https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json").then(r => r.json()).then(topo => {
+fetch("https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-10m.json").then(r => r.json()).then(topo => {
   if (!window.topojson) return;
   const states = topojson.feature(topo, topo.objects.states).features.filter(f => SERVED.includes(f.properties.name));
   servedRings = [];
@@ -442,7 +446,7 @@ function render() {
     const w = document.createElement("div"); w.style.cssText = "font-size:13px;margin-top:2px";
     w.textContent = (past ? `Lived here until ${r.lived_until}` : "Lives here now") + " · somewhere in this area";
     const sm = document.createElement("div"); sm.style.cssText = "color:#6C6C70;font-size:12px";
-    sm.textContent = "Updated " + new Date(r.updated_at).toLocaleDateString();
+    sm.textContent = "Updated " + fmtDay(r.updated_at);
     box.append(b, w, sm);
     const mine = mineAt(r.lat, r.lng);
     if (mine) {
@@ -549,9 +553,14 @@ async function loadReports() {
     }
     return render();
   }
-  const { data, error } = await sb.from("public_reports").select("lat,lng,status,updated_at,lived_until").limit(20000);
-  if (error) { toast("Couldn't load reports. Please try again later."); return; }
-  reports = data || [];
+  const all = [];
+  for (let from = 0; from < 200000; from += 1000) {
+    const { data, error } = await sb.from("public_reports").select("lat,lng,status,updated_at,lived_until").range(from, from + 999);
+    if (error) { toast("Couldn't load reports. Please try again later."); return; }
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  reports = all;
   render();
 }
 async function loadMine() {
