@@ -67,10 +67,9 @@
   .btn.primary { background:var(--blue); color:#fff; }
   .btn.primary:disabled { opacity:.5; }
   .btn.gray { background:var(--fill); }
+  .btn.google { background:#fff; color:#1F1F1F; border:1px solid #DADCE0; font-weight:500; }
   .btn.plain { background:transparent; color:var(--blue); height:44px; margin-top:4px; }
   .btn.danger { background:transparent; color:#FF3B30; height:44px; margin-top:0; }
-  input[type=email] { width:100%; height:50px; border:0; border-radius:14px; background:var(--fill); padding:0 16px; font-size:17px; }
-  #turnstile { margin-top:12px; min-height:0; }
   .fine { font-size:12px; color:var(--muted); margin-top:12px; text-align:center; }
   .fine a { color:var(--muted); }
 
@@ -148,19 +147,12 @@
 
   <div id="vSignin" class="hidden">
     <h2>Sign in to save</h2>
-    <p class="sub">No password. We'll email you a one-time sign-in link. Your email is never shown on the map.</p>
-    <label for="email" class="hidden">Email</label>
-    <input id="email" type="email" placeholder="you@example.com" autocomplete="email" inputmode="email">
-    <div id="turnstile"></div>
-    <button id="sendBtn" class="btn primary">Email me a sign-in link</button>
-    <button id="googleBtn" class="btn gray hidden">Continue with Google</button>
+    <p class="sub">One account, one report. This keeps the map free of spam. Your name and email are never shown on the map.</p>
+    <button id="googleBtn" class="btn google">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      Continue with Google
+    </button>
     <button class="btn plain cancel">Cancel</button>
-  </div>
-
-  <div id="vSent" class="hidden">
-    <h2>Check your email</h2>
-    <p class="sub">We sent a sign-in link to <b id="sentTo"></b>. Open it on this device. Your pin will be waiting.</p>
-    <button class="btn gray cancel">OK</button>
   </div>
 
   <div id="vAcct" class="hidden">
@@ -182,7 +174,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
 {
-const CONFIG = Object.assign({ SUPABASE_URL: "", SUPABASE_ANON_KEY: "", TURNSTILE_SITE_KEY: "", ENABLE_GOOGLE: false, SOURCE_URL: "" }, window.SCORPION_CONFIG || {});
+const CONFIG = Object.assign({ SUPABASE_URL: "", SUPABASE_ANON_KEY: "", SOURCE_URL: "" }, window.SCORPION_CONFIG || {});
 const BBOX = { minLat: 31.3, maxLat: 37.0, minLng: -114.85, maxLng: -103.0 }; // must match schema.sql
 const STATUS = {
   regular:    { label: "Yes, often",       short: "Often",        color: "#FF3B30" },
@@ -199,7 +191,7 @@ const store = { get(k){ try { return sessionStorage.getItem(k); } catch { return
                 del(k){ try { sessionStorage.removeItem(k); } catch {} } };
 
 let sb = null, session = null, myReport = null, pending = null, pendingMarker = null, myMarker = null;
-let captchaToken = null, turnstileId = null, reports = [], picked = null;
+let reports = [], picked = null;
 
 function toast(msg, ms = 3500) {
   const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
@@ -273,10 +265,9 @@ function render() {
 }
 
 // ---------- Sheet views ----------
-const VIEWS = ["vHome", "vReport", "vSignin", "vSent", "vAcct"];
+const VIEWS = ["vHome", "vReport", "vSignin", "vAcct"];
 function show(view) {
   VIEWS.forEach(v => $(v).classList.toggle("hidden", v !== view));
-  if (view === "vSignin") setupCaptcha();
   if (view === "vReport") {
     setPicked(myReport ? myReport.status : null);
     $("repTitle").textContent = myReport ? "Update your report" : "Scorpions in your home?";
@@ -399,46 +390,17 @@ $("acct").onclick = () => {
 };
 $("outBtn").onclick = async () => { await sb.auth.signOut(); goHome(); toast("Signed out"); };
 
-$("sendBtn").onclick = async () => {
-  const email = $("email").value.trim();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Enter a valid email");
-  if (CONFIG.TURNSTILE_SITE_KEY && !captchaToken) return toast("Please complete the quick check above");
-  $("sendBtn").disabled = true;
-  if (pending) store.set("pendingPoint", JSON.stringify(pending));
-  const { error } = await sb.auth.signInWithOtp({
-    email, options: { emailRedirectTo: location.origin + location.pathname, captchaToken: captchaToken || undefined }
-  });
-  $("sendBtn").disabled = false;
-  resetCaptcha();
-  if (error) return toast(/rate|limit/i.test(error.message) ? "Too many attempts. Try again in a few minutes." : error.message);
-  $("sentTo").textContent = email;
-  show("vSent");
-};
 $("googleBtn").onclick = async () => {
   if (pending) store.set("pendingPoint", JSON.stringify(pending));
-  await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+  $("googleBtn").disabled = true;
+  const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+  if (error) { $("googleBtn").disabled = false; toast("Google sign-in isn't available right now. Please try again."); }
 };
-
-function setupCaptcha() {
-  if (!CONFIG.TURNSTILE_SITE_KEY || turnstileId !== null || !window.turnstile) return;
-  turnstileId = turnstile.render("#turnstile", {
-    sitekey: CONFIG.TURNSTILE_SITE_KEY, appearance: "interaction-only",
-    callback: t => { captchaToken = t; }, "expired-callback": () => { captchaToken = null; }
-  });
-}
-function resetCaptcha() { captchaToken = null; if (turnstileId !== null && window.turnstile) turnstile.reset(turnstileId); }
 
 // ---------- Start ----------
 (async function init() {
   updateHome();
   if (DEMO) { $("demo").classList.remove("hidden"); return loadReports(); }
-  if (CONFIG.ENABLE_GOOGLE) $("googleBtn").classList.remove("hidden");
-  if (CONFIG.TURNSTILE_SITE_KEY) {
-    const s = document.createElement("script");
-    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    s.async = true; s.onload = () => { if (!$("vSignin").classList.contains("hidden")) setupCaptcha(); };
-    document.head.append(s);
-  }
   sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
   const { data } = await sb.auth.getSession();
   session = data.session;

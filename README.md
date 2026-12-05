@@ -2,9 +2,9 @@
 
 A community map where people in **Arizona and New Mexico** report whether scorpions get into their homes. Tap your home on the map, pick an answer, and see what your neighbors report.
 
-- **No passwords.** Sign-in uses a one-time email link (and optionally Google), handled by [Supabase Auth](https://supabase.com/docs/guides/auth).
-- **Spam protection.** [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) on sign-in, one report per account, edit throttling, and a database check that only accepts points inside AZ/NM.
-- **Privacy by design.** Locations are rounded to ~1 km (0.6 mi) **in the database**, and the public map never shows emails or user IDs.
+- **No passwords.** Sign-in is "Continue with Google", handled by [Supabase Auth](https://supabase.com/docs/guides/auth). The site never sees or stores a password.
+- **Spam protection.** A Google account is required to post, each account gets one report, edits are throttled, and the database only accepts points inside AZ/NM.
+- **Privacy by design.** Locations are rounded to ~1 km (0.6 mi) **in the database**, and the public map never shows names, emails, or user IDs.
 - **Free to run.** Static site on Cloudflare Pages, Supabase free tier, and [OpenFreeMap](https://openfreemap.org) tiles (no API key).
 
 ## Stack
@@ -12,8 +12,7 @@ A community map where people in **Arizona and New Mexico** report whether scorpi
 | Part | Tool |
 | --- | --- |
 | Map | [Leaflet](https://leafletjs.com) + [MapLibre GL Leaflet](https://github.com/maplibre/maplibre-gl-leaflet), OpenFreeMap "Liberty" style |
-| Database and auth | [Supabase](https://supabase.com) (Postgres with Row Level Security) |
-| Bot protection | Cloudflare Turnstile, verified by Supabase Auth |
+| Database and auth | [Supabase](https://supabase.com) (Postgres with Row Level Security, Google sign-in) |
 | Hosting | Cloudflare Pages (any static host works) |
 
 No build step. It's plain HTML, CSS, and JavaScript.
@@ -23,7 +22,7 @@ No build step. It's plain HTML, CSS, and JavaScript.
 | File | What it is |
 | --- | --- |
 | `index.html` | The whole app |
-| `config.js` | Your public keys (Supabase URL, anon key, Turnstile site key) |
+| `config.js` | Public settings (Supabase URL and publishable/anon key) |
 | `schema.sql` | Database table, privacy rounding, rate limit, and security rules |
 | `privacy.html` | Privacy page (replace the contact email) |
 | `favicon.svg` | Site icon |
@@ -31,12 +30,11 @@ No build step. It's plain HTML, CSS, and JavaScript.
 ## Setup
 
 1. **Supabase:** create a project, open **SQL Editor**, and run `schema.sql`.
-2. **Auth URLs:** in **Authentication → URL Configuration**, set **Site URL** to your site's address and add it to **Redirect URLs**.
-3. **Turnstile:** in Cloudflare, create a Turnstile widget for your domain. Paste the **Secret key** into Supabase (**Authentication → Attack Protection → CAPTCHA**, provider: Turnstile) and the **Site key** into `config.js`.
-4. **Keys:** copy the Supabase **Project URL** and **anon/publishable key** into `config.js`.
+2. **Deploy:** connect this repo to Cloudflare Pages (framework preset: *None*, build command: empty). Note your site address, for example `https://scorpion-map.pages.dev`.
+3. **Auth URLs:** in Supabase **Authentication → URL Configuration**, set **Site URL** to your site address and add `https://your-site/**` to **Redirect URLs**.
+4. **Google sign-in:** in Google Cloud Console, create an OAuth client (type *Web application*) with Supabase's callback URL (`https://<project>.supabase.co/auth/v1/callback`) as an authorized redirect URI. Paste the client ID and secret into Supabase **Authentication → Sign In / Providers → Google**, and publish the app on the Google consent screen.
+5. **Keys:** copy the Supabase **Project URL** and **publishable (or legacy anon) key** into `config.js`.
    Never put the `service_role` or secret key in this repo.
-5. **Email:** before launch, connect a custom SMTP provider (for example, Resend) under **Authentication → Emails → SMTP Settings**. The built-in sender is limited to a few emails per hour.
-6. **Deploy:** connect this repo to Cloudflare Pages (framework preset: *None*, build command: empty, output directory: `/`).
 
 While `config.js` is empty, the site runs in **demo mode** with random sample pins and saves nothing.
 
@@ -52,6 +50,7 @@ While `config.js` is empty, the site runs in **demo mode** with random sample pi
 - The boundary is a rectangle, so it also covers edges of nearby states and Mexico.
 - Supabase free projects pause after a week with no activity.
 - Reports are self-reported and not verified.
+- Email sign-in links can be added later. They need a custom SMTP provider, because Supabase's built-in sender only delivers to project team members.
 
 ## License
 
