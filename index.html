@@ -30,22 +30,32 @@
   .glass { background:var(--glass); backdrop-filter:blur(20px) saturate(1.6); -webkit-backdrop-filter:blur(20px) saturate(1.6); box-shadow:var(--shadow); }
 
   /* Header */
-  #top { position:fixed; z-index:1000; left:12px; right:12px; top:calc(12px + var(--safe-t)); display:flex; align-items:center; gap:10px;
+  #top { position:fixed; z-index:1001; left:12px; right:12px; top:calc(12px + var(--safe-t)); display:flex; flex-direction:column; gap:8px;
     padding:10px 10px 10px 16px; border-radius:22px; max-width:520px; }
+  #top .row { display:flex; align-items:center; gap:10px; }
   #top .t { flex:1; min-width:0; }
+  #search { display:flex; align-items:center; gap:8px; background:rgba(118,118,128,.12); border-radius:12px; padding:0 10px; height:40px; margin-right:6px; }
+  #q { flex:1; min-width:0; border:0; background:transparent; font-size:16px; outline:none; height:100%; -webkit-appearance:none; }
+  #q::-webkit-search-cancel-button { display:none; }
+  #qClear { border:0; background:#C7C7CC; color:#fff; width:20px; height:20px; border-radius:50%; font-size:15px; line-height:20px; padding:0; }
+  #results { margin:0 6px 4px 0; border-radius:12px; overflow:hidden; background:#fff; }
+  #results button { display:block; width:100%; text-align:left; border:0; border-top:1px solid var(--line); background:#fff; padding:10px 12px; font-size:15px; }
+  #results button:first-child { border-top:0; }
+  #results small { display:block; color:var(--muted); font-size:13px; }
+  #results .empty { padding:10px 12px; color:var(--muted); font-size:14px; }
   #top h1 { margin:0; font-size:17px; font-weight:700; letter-spacing:-.2px; }
   #stats { font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .round { width:40px; height:40px; border-radius:50%; border:0; background:#E5E5EA; display:flex; align-items:center; justify-content:center; flex:none; font-weight:600; }
   #acct.on { background:var(--blue); color:#fff; }
 
   /* Right controls */
-  #ctl { position:fixed; z-index:1000; right:12px; top:calc(86px + var(--safe-t)); display:flex; flex-direction:column; border-radius:14px; overflow:hidden; }
+  #ctl { position:fixed; z-index:1000; right:12px; top:calc(138px + var(--safe-t)); display:flex; flex-direction:column; border-radius:14px; overflow:hidden; }
   #ctl button { width:44px; height:44px; border:0; background:transparent; display:flex; align-items:center; justify-content:center; }
   #ctl hr { margin:0; border:0; height:1px; background:var(--line); }
   #locBtn { color:var(--blue); }
 
   /* Legend popover */
-  #info { position:fixed; z-index:1001; right:64px; top:calc(86px + var(--safe-t)); width:250px; border-radius:16px; padding:14px 16px; font-size:14px; }
+  #info { position:fixed; z-index:1001; right:64px; top:calc(138px + var(--safe-t)); width:250px; border-radius:16px; padding:14px 16px; font-size:14px; }
   #info .r { display:flex; align-items:center; gap:10px; margin:6px 0; }
   #info p { margin:10px 0 0; color:var(--muted); font-size:13px; }
   #info a { color:var(--blue); text-decoration:none; }
@@ -74,9 +84,9 @@
   .fine a { color:var(--muted); }
 
   /* Toast + demo pill */
-  #toast { position:fixed; z-index:3000; left:50%; transform:translateX(-50%); top:calc(80px + var(--safe-t)); background:rgba(28,28,30,.92); color:#fff;
+  #toast { position:fixed; z-index:3000; left:50%; transform:translateX(-50%); top:calc(138px + var(--safe-t)); background:rgba(28,28,30,.92); color:#fff;
     padding:10px 16px; border-radius:20px; font-size:14px; max-width:90vw; text-align:center; }
-  #demo { position:fixed; z-index:999; left:50%; transform:translateX(-50%); top:calc(80px + var(--safe-t)); background:#FFF4D6; color:#7A5A00;
+  #demo { position:fixed; z-index:999; left:50%; transform:translateX(-50%); top:calc(138px + var(--safe-t)); background:#FFF4D6; color:#7A5A00;
     font-size:12px; padding:5px 12px; border-radius:12px; white-space:nowrap; }
 
   /* Map attribution sits above the sheet */
@@ -110,6 +120,7 @@
 <div id="map" role="application" aria-label="Map of scorpion reports"></div>
 
 <header id="top" class="glass">
+  <div class="row">
   <div class="t">
     <h1>Scorpion Map</h1>
     <div id="stats">Arizona &amp; New Mexico</div>
@@ -117,6 +128,13 @@
   <button id="acct" class="round" aria-label="Sign in">
     <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
   </button>
+  </div>
+  <div id="search" role="search">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Search address or city" autocomplete="off" enterkeyhint="search" aria-label="Search address or city" aria-controls="results">
+    <button id="qClear" class="hidden" aria-label="Clear search">×</button>
+  </div>
+  <div id="results" class="hidden" role="listbox"></div>
 </header>
 
 <div id="ctl" class="glass">
@@ -242,7 +260,7 @@ const map = L.map("map", { zoomControl: false, attributionControl: true }).setVi
 map.attributionControl.setPrefix(false);
 if (L.maplibreGL) {
   L.maplibreGL({ style: "https://tiles.openfreemap.org/styles/liberty" }).addTo(map);
-  map.attributionControl.addAttribution('<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>');
+  map.attributionControl.addAttribution('<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Search <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a>');
 } else {
   toast("The map background didn't load. Please refresh.");
 }
@@ -474,6 +492,77 @@ $("googleBtn").onclick = async () => {
   if (error) { $("googleBtn").disabled = false; toast("Google sign-in isn't available right now. Please try again."); }
 };
 
+
+// ---------- Address search (Photon by komoot, OSM data; debounced and cached to stay within fair use) ----------
+const qEl = $("q"), resEl = $("results"), searchCache = new Map();
+let searchTimer = null, searchCtl = null, searchMarker = null;
+function placeLabel(p) {
+  const line1 = [p.housenumber, p.street].filter(Boolean).join(" ") || p.name || "";
+  const line2 = [p.name && p.street ? p.name : "", p.city || p.county, p.state, p.postcode].filter(Boolean).join(", ");
+  return { line1: line1 || line2, line2: line1 ? line2 : "" };
+}
+function showResults(features) {
+  resEl.textContent = "";
+  if (!features.length) {
+    const d = document.createElement("div"); d.className = "empty"; d.textContent = "No places found in Arizona or New Mexico";
+    resEl.append(d);
+  }
+  for (const f of features) {
+    const [lng, lat] = f.geometry.coordinates;
+    const { line1, line2 } = placeLabel(f.properties || {});
+    const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "option");
+    b.textContent = line1;
+    if (line2) { const sm = document.createElement("small"); sm.textContent = line2; b.append(sm); }
+    b.onclick = () => goToPlace(lat, lng, line1, f.properties || {});
+    resEl.append(b);
+  }
+  resEl.classList.remove("hidden");
+}
+async function runSearch(q) {
+  if (searchCache.has(q)) return showResults(searchCache.get(q));
+  if (searchCtl) searchCtl.abort();
+  searchCtl = new AbortController();
+  const bbox = [BBOX.minLng, BBOX.minLat, BBOX.maxLng, BBOX.maxLat].join(",");
+  const url = "https://photon.komoot.io/api/?" + new URLSearchParams({ q, limit: "6", lang: "en", bbox, lat: "33.45", lon: "-112.07" });
+  try {
+    const r = await fetch(url, { signal: searchCtl.signal });
+    if (!r.ok) throw new Error(r.status);
+    const data = await r.json();
+    const feats = (data.features || []).filter(f => f.geometry && inBox(f.geometry.coordinates[1], f.geometry.coordinates[0]));
+    searchCache.set(q, feats);
+    if (qEl.value.trim() === q) showResults(feats);
+  } catch (e) {
+    if (e.name !== "AbortError") { resEl.textContent = ""; const d = document.createElement("div"); d.className = "empty"; d.textContent = "Search isn't available right now. Try again in a moment."; resEl.append(d); resEl.classList.remove("hidden"); }
+  }
+}
+qEl.addEventListener("input", () => {
+  const q = qEl.value.trim();
+  $("qClear").classList.toggle("hidden", !qEl.value);
+  clearTimeout(searchTimer);
+  if (q.length < 3) { resEl.classList.add("hidden"); return; }
+  searchTimer = setTimeout(() => runSearch(q), 500);
+});
+qEl.addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); const q = qEl.value.trim(); if (q.length >= 2) { clearTimeout(searchTimer); runSearch(q); } }
+  if (e.key === "Escape") { resEl.classList.add("hidden"); qEl.blur(); }
+});
+$("qClear").onclick = () => { qEl.value = ""; $("qClear").classList.add("hidden"); resEl.classList.add("hidden"); if (searchMarker) { map.removeLayer(searchMarker); searchMarker = null; } qEl.focus(); };
+function goToPlace(lat, lng, label, props) {
+  resEl.classList.add("hidden"); qEl.blur();
+  const ext = props.extent; // [minLon, maxLat, maxLon, minLat]
+  if (ext && ext.length === 4 && !props.housenumber) map.fitBounds([[ext[3], ext[0]], [ext[1], ext[2]]], { maxZoom: 14 });
+  else map.setView([lat, lng], 15);
+  if (searchMarker) map.removeLayer(searchMarker);
+  searchMarker = L.circleMarker([lat, lng], { radius: 8, color: "#1C1C1E", weight: 3, fillColor: "#fff", fillOpacity: 1 }).addTo(map);
+  const box = document.createElement("div");
+  const t = document.createElement("b"); t.textContent = label;
+  const btn = document.createElement("button"); btn.className = "linkbtn"; btn.style.cssText = "display:block;margin-top:6px;color:#007AFF;text-decoration:none;font-weight:600";
+  btn.textContent = "Report scorpions here";
+  btn.onclick = () => { map.closePopup(); startReport(lat, lng); };
+  box.append(t, btn);
+  searchMarker.bindPopup(box).openPopup();
+}
+map.on("click", () => resEl.classList.add("hidden"));
 
 // ---------- About dialog (shown once on first visit, then from the About links) ----------
 function openAbout() { $("about").classList.remove("hidden"); $("info").classList.add("hidden"); $("aboutClose").focus(); }
