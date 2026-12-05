@@ -43,7 +43,9 @@ create policy "insert own" on public.reports for insert to authenticated with ch
 create policy "update own" on public.reports for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "delete own" on public.reports for delete to authenticated using (user_id = auth.uid());
 
+-- Explicit grants (works whether or not "Grant API access to new tables automatically" is on)
 revoke all on public.reports from anon;
+grant select, insert, update, delete on public.reports to authenticated;
 
 -- Public map data without user ids or emails
 create or replace view public.public_reports as
