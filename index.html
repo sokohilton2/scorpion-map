@@ -43,7 +43,10 @@
   #results button:first-child { border-top:0; }
   #results small { display:block; color:var(--muted); font-size:13px; }
   #results .empty { padding:10px 12px; color:var(--muted); font-size:14px; }
-  #top h1 { margin:0; font-size:17px; font-weight:700; letter-spacing:-.2px; }
+  #top h1 { margin:0; font-size:21px; font-weight:800; letter-spacing:-.4px; white-space:nowrap; }
+  .brand { display:flex; align-items:center; gap:8px; min-width:0; }
+  .howto { display:inline-flex; align-items:center; gap:5px; border:0; background:rgba(0,122,255,.1); color:var(--blue); font-size:12px; font-weight:600; height:24px; padding:0 9px 0 4px; border-radius:12px; white-space:nowrap; flex:none; }
+  .howto span { width:16px; height:16px; border-radius:50%; background:var(--blue); color:#fff; font-size:11px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; }
   #counter { position:relative; display:flex; align-items:center; gap:6px; margin-top:3px; font-size:13px; color:var(--muted); white-space:nowrap; min-width:0; }
   #counter .scorp { width:22px; height:22px; border-radius:7px; display:inline-flex; align-items:center; justify-content:center; background:rgba(255,59,48,.12); color:#FF3B30; flex:none; }
   #counter .num { font-size:16px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; letter-spacing:-.2px; }
@@ -137,6 +140,8 @@
   #about .aboutFoot .btn { margin:0; }
   #about h2 { margin:0 0 10px; font-size:24px; letter-spacing:-.4px; }
   #about p { margin:0 0 12px; font-size:16px; color:#3A3A3C; }
+  #about .steps { margin:0 0 6px; padding-left:22px; color:#3A3A3C; font-size:15px; }
+  #about .steps li { margin:6px 0; }
   #about ul { margin:4px 0 14px; padding-left:20px; color:#3A3A3C; font-size:15px; }
   #about li { margin:4px 0; }
   #about .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:14px; margin:0 0 14px; }
@@ -160,7 +165,7 @@
 <header id="top" class="glass">
   <div class="row">
   <div class="t">
-    <h1>Scorpion Map</h1>
+    <div class="brand"><h1><span aria-hidden="true">🦂</span> Scorpion Map</h1><button type="button" class="howto openAbout" aria-label="How to use Scorpion Map"><span aria-hidden="true">?</span>How to use</button></div>
     <div id="counter" aria-live="polite">
       <span id="scorp" class="scorp"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="15.4" rx="2.5" ry="3.5" fill="currentColor" stroke="none"/><path d="M12 12.2C12 8.6 13.1 6 15.5 5.1c2.2-.8 3.7.9 2.7 2.5"/><path d="M18.2 7.6l-1.7.3.9-1.5z" fill="currentColor"/><path d="M10.4 18.6C9.1 20.4 7.1 20.8 6 19.6l.8-1.3M13.6 18.6c1.3 1.8 3.3 2.2 4.4 1l-.8-1.3"/><path d="M9.6 13.8 6.9 12.4M9.5 15.9H6.6M14.4 13.8l2.7-1.4M14.5 15.9h2.9"/></svg></span>
       <span id="cNum" class="num">0</span>
@@ -199,7 +204,7 @@
   <div id="legend"></div>
   <p><b>States we cover:</b> Arizona, Nevada, Texas, New Mexico, California, Florida, Utah, Oklahoma, Georgia, Alabama, South Carolina, Arkansas, Colorado, Kansas, Missouri.</p>
   <p>Each dot is one home. Zoom in and each report becomes a shaded area: the home is somewhere inside it, never at an exact address. Faded colors are homes people used to live in. Reports come from residents and aren't verified.</p>
-  <p><button class="linkbtn openAbout">About</button> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="https://github.com/" id="srcLink">Source code</a></p>
+  <p><button class="linkbtn openAbout">How to use</button> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="https://github.com/" id="srcLink">Source code</a></p>
 </div>
 
 <div id="demo" class="hidden">Demo mode · sample data, nothing is saved</div>
@@ -253,13 +258,19 @@
   </div>
 
   <p class="fine states" title="Arizona, Nevada, Texas, New Mexico, California, Florida, Utah, Oklahoma, Georgia, Alabama, South Carolina, Arkansas, Colorado, Kansas, Missouri">Covering <b>AZ · NV · TX · NM · CA · FL · UT · OK · GA · AL · SC · AR · CO · KS · MO</b></p>
-  <p class="fine">Reported by neighbors, not verified. <button class="linkbtn openAbout">About</button> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></p>
+  <p class="fine">Reported by neighbors, not verified. <button class="linkbtn openAbout">How to use</button> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></p>
 </section>
 
 <div id="about" class="hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="box">
     <div class="aboutBody">
-    <h2 id="aboutTitle">Why I made this map</h2>
+    <h2 id="aboutTitle">How to use</h2>
+    <ol class="steps">
+      <li><b>Find your home.</b> Search the address or tap the map. You can also add homes you used to live in.</li>
+      <li><b>Answer one question:</b> how often do you see scorpions there?</li>
+      <li><b>Sign in with Google and save.</b> Your pin shows as a shaded area, never your exact house.</li>
+    </ol>
+    <h2 style="font-size:20px;margin-top:20px">Why I made this map</h2>
     <p>My family has moved a lot around Arizona. Every time we looked at a new place, the same question came up, and no listing ever answered it: <b>are there scorpions in this house?</b></p>
     <p>They're not everywhere. One home gets them every week, and a house a few streets away never sees one. The neighbors know, but there's no easy way to ask them before you sign a lease or buy.</p>
     <p>So I built Scorpion Map. People in the 15 states where scorpions live, from Arizona and Texas to Florida, mark how often they find scorpions at home, and over time the map shows where they're common and where they're rare.</p>
