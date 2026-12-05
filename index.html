@@ -93,6 +93,13 @@
   .until select { font:inherit; font-size:16px; border:0; background:var(--fill); border-radius:10px; padding:8px 10px; }
   .hint { margin:8px 0 0; font-size:13px; color:var(--muted); }
   .label { margin:4px 0 8px; font-size:13px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.02em; }
+  .home { display:flex; align-items:center; gap:10px; padding:8px 10px 8px 14px; border-bottom:1px solid var(--line); }
+  .home .info { flex:1; min-width:0; border:0; background:none; padding:4px 0; text-align:left; }
+  .home .addr { display:block; font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .home small { display:block; color:var(--muted); font-size:13px; }
+  .home .act { border:0; background:#fff; border-radius:8px; height:32px; padding:0 10px; font-size:14px; font-weight:600; color:var(--blue); flex:none; }
+  .home .act.del { color:#FF3B30; }
+  .home .act.del.confirm { background:#FF3B30; color:#fff; }
   .mine { display:flex; align-items:center; gap:12px; min-height:50px; padding:0 16px; border:0; border-bottom:1px solid var(--line); background:transparent; text-align:left; width:100%; font-size:15px; }
   .mine:last-child { border-bottom:0; }
   .mine .l { flex:1; }
@@ -525,15 +532,19 @@ $("saveBtn").onclick = async () => {
   toast(wasEdit ? "Your report was updated." : "Thanks! Your report is on the map.");
 };
 
-$("delBtn").onclick = async () => {
-  if (!editing) return goHome();
-  if (DEMO) { const ed = editing; reports = reports.filter(r => r.mineRef !== ed); myReports = myReports.filter(r => r !== ed); }
+async function deleteReport(r) {
+  if (DEMO) { reports = reports.filter(x => x.mineRef !== r); myReports = myReports.filter(x => x !== r); }
   else {
-    const { error } = await sb.from("reports").delete().eq("id", editing.id);
-    if (error) return toast("Couldn't delete. Please try again.");
+    const { error } = await sb.from("reports").delete().eq("id", r.id);
+    if (error) { toast("Couldn't delete. Please try again."); return false; }
     await loadMine(); await loadReports();
   }
-  goHome(); render(); toast("Your report was deleted");
+  render(); toast("Your report was deleted");
+  return true;
+}
+$("delBtn").onclick = async () => {
+  if (!editing) return goHome();
+  if (await deleteReport(editing)) goHome();
 };
 
 // ---------- Auth ----------
@@ -546,26 +557,59 @@ function updateAuthUI() {
   else $("acct").innerHTML = ACCT_ICON;
 }
 $("acct").onclick = () => {
-  if (DEMO) return toast("Demo mode: sign-in turns on after setup");
+  if (DEMO) { $("acctEmail").textContent = "demo@example.com"; return show("vAcct"); }
   if (session) { $("acctEmail").textContent = session.user.email || ""; show("vAcct"); }
   else show("vSignin");
 };
+// Approximate area name for a rounded point (Photon reverse geocoding, cached)
+const placeCache = new Map();
+async function areaName(r) {
+  const k = cellKey(r.lat, r.lng);
+  if (placeCache.has(k)) return placeCache.get(k);
+  let name = `${r.lat.toFixed(2)}, ${r.lng.toFixed(2)}`;
+  try {
+    const res = await fetch("https://photon.komoot.io/reverse?" + new URLSearchParams({ lat: r.lat, lon: r.lng, limit: "1", lang: "en" }));
+    const p = ((await res.json()).features || [])[0]?.properties || {};
+    const where = p.street || p.name || p.district || "";
+    const town = p.city || p.town || p.county || "";
+    if (where || town) name = "Near " + [where, town].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
+  } catch {}
+  placeCache.set(k, name);
+  return name;
+}
 function renderMyList() {
   const list = $("myList"); list.textContent = "";
   $("myListTitle").textContent = `Your homes · ${myReports.length} of ${MAX_HOMES}`;
   if (!myReports.length) { const d = document.createElement("div"); d.className = "hint"; d.style.padding = "12px 16px"; d.textContent = "No homes yet. Tap the map to add one."; list.append(d); return; }
-  for (const r of myReports) {
+  const sorted = [...myReports].sort((a, b) => (b.lived_until ?? 9999) - (a.lived_until ?? 9999));
+  for (const r of sorted) {
     const s = STATUS[r.status]; if (!s) continue;
-    const b = document.createElement("button"); b.className = "mine"; b.type = "button";
+    const row = document.createElement("div"); row.className = "home";
     const d = document.createElement("span"); d.className = "dot"; d.style.background = s.color;
-    const l = document.createElement("span"); l.className = "l"; l.textContent = s.short + " ";
-    const sm = document.createElement("small"); sm.textContent = r.lived_until == null ? "· live here now" : `· until ${r.lived_until}`;
-    l.append(sm); b.append(d, l, document.createTextNode("›"));
-    b.onclick = () => { map.setView([r.lat, r.lng], 14); startReport(r.lat, r.lng); };
-    list.append(b);
+    const info = document.createElement("button"); info.type = "button"; info.className = "info";
+    info.title = "Show on map";
+    const t = document.createElement("span"); t.className = "addr"; t.textContent = "Loading area…";
+    const sm = document.createElement("small");
+    sm.textContent = `${s.short} · ${r.lived_until == null ? "Live here now" : "Lived here until " + r.lived_until}`;
+    info.append(t, sm);
+    info.onclick = () => map.setView([r.lat, r.lng], 14);
+    areaName(r).then(n => { t.textContent = n; });
+    const edit = document.createElement("button"); edit.type = "button"; edit.className = "act"; edit.textContent = "Edit";
+    edit.onclick = () => { map.setView([r.lat, r.lng], 14); startReport(r.lat, r.lng); };
+    const del = document.createElement("button"); del.type = "button"; del.className = "act del"; del.textContent = "Delete";
+    del.onclick = async () => {
+      if (!del.classList.contains("confirm")) { del.classList.add("confirm"); del.textContent = "Sure?"; setTimeout(() => { del.classList.remove("confirm"); del.textContent = "Delete"; }, 3500); return; }
+      del.disabled = true;
+      if (await deleteReport(r)) renderMyList(); else del.disabled = false;
+    };
+    row.append(d, info, edit, del);
+    list.append(row);
   }
+  const hint = document.createElement("div"); hint.className = "hint"; hint.style.padding = "8px 16px 10px";
+  hint.textContent = "Areas are approximate. Pins are rounded to about 0.6 mi.";
+  list.append(hint);
 }
-$("outBtn").onclick = async () => { await sb.auth.signOut(); goHome(); toast("Signed out"); };
+$("outBtn").onclick = async () => { if (DEMO) return goHome(); await sb.auth.signOut(); goHome(); toast("Signed out"); };
 
 
 // ---------- Google sign-in (Google Identity Services popup, shows our domain) ----------
