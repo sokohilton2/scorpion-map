@@ -3,8 +3,8 @@
 A community map where people in **15 US states where scorpions live** (Arizona, Nevada, Texas, New Mexico, California, Florida, Utah, Oklahoma, Georgia, Alabama, South Carolina, Arkansas, Colorado, Kansas, Missouri) report whether scorpions get into their homes. Tap your home on the map, pick an answer, and see what your neighbors report.
 
 - **No passwords.** Sign-in is "Continue with Google", handled by [Supabase Auth](https://supabase.com/docs/guides/auth). The site never sees or stores a password.
-- **Spam protection.** A Google account is required to post. Each person can map up to 5 homes (where they live now and where they used to live), with one report per ~1 km cell and only one current home. Edits are throttled, and the database only accepts points inside the service area (exact state shapes are checked in the browser).
-- **Privacy by design.** Locations are rounded to ~1 km (0.6 mi) **in the database**, and the public map never shows names, emails, or user IDs.
+- **Spam protection.** A Google account is required to post. Each person can map up to 5 homes (where they live now and where they used to live), with one report per ~0.4 mi cell and only one current home. Edits are throttled, and the database only accepts points inside the service area (exact state shapes are checked in the browser).
+- **Privacy by design.** Locations are rounded to about 0.4 mi (650 m) **in the database**, and the public map never shows names, emails, or user IDs.
 - **Free to run.** Static site on Cloudflare Pages, Supabase free tier, and [OpenFreeMap](https://openfreemap.org) tiles (no API key).
 
 ## Stack

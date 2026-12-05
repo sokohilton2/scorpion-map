@@ -10,7 +10,7 @@ Scorpion Map helps people moving to, renting, or buying a home in scorpion count
 ## How it works
 - Visitors search an address or tap the map, answer one question, and sign in with Google to save.
 - Each person can add up to 5 homes: where they live now and where they used to live (with the year they moved out).
-- Pins are rounded to about 0.6 mi (1 km). No exact address, name or email is ever shown.
+- Pins are rounded to about 0.4 mi (650 m). No exact address, name or email is ever shown.
 - Reports come from residents and aren't verified. The map is not pest-control or medical advice.
 - Free, no ads.
 

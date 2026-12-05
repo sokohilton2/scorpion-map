@@ -13,18 +13,18 @@ create table if not exists public.reports (
   constraint in_service_area check (lat between 24.3 and 42.1 and lng between -124.6 and -78.4) -- 15 states; exact shapes checked in the browser
 );
 
--- One report per person per ~1 km cell; one "current" home per person
+-- One report per person per ~0.4 mi cell; one "current" home per person
 create unique index if not exists reports_user_cell on public.reports (user_id, lat, lng);
 create unique index if not exists reports_user_current on public.reports (user_id) where lived_until is null;
 
--- Rounding (~1 km), owner from session, max 5 homes, throttling, valid years
+-- Rounding (~0.4 mi grid), owner from session, max 5 homes, throttling, valid years
 create or replace function public.reports_before_write()
 returns trigger language plpgsql
 set search_path = ''
 as $$
 begin
-  new.lat := round(new.lat::numeric, 2)::double precision;
-  new.lng := round(new.lng::numeric, 2)::double precision;
+  new.lat := round(round(new.lat::numeric / 0.006) * 0.006, 3)::double precision;
+  new.lng := round(round(new.lng::numeric / 0.006) * 0.006, 3)::double precision;
   if new.lived_until is not null and new.lived_until > extract(year from now())::int then
     raise exception 'Year cannot be in the future';
   end if;
