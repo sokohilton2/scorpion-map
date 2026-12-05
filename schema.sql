@@ -1,5 +1,5 @@
 -- Scorpion Map — full schema for a NEW Supabase project. Run once in SQL Editor.
--- (Projects created with the first version: run migrations/002_multiple_homes.sql instead.)
+-- (Projects created with the first version: run the files in migrations/ in order instead.)
 
 create table if not exists public.reports (
   id          uuid primary key default gen_random_uuid(),
@@ -10,7 +10,7 @@ create table if not exists public.reports (
   lived_until smallint check (lived_until is null or lived_until between 1950 and 2100), -- null = lives there now
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
-  constraint in_az_nm check (lat between 31.3 and 37.0 and lng between -114.85 and -103.0)
+  constraint in_service_area check (lat between 24.3 and 42.1 and lng between -124.6 and -78.4) -- 15 states; exact shapes checked in the browser
 );
 
 -- One report per person per ~1 km cell; one "current" home per person

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Scorpion Map — Arizona &amp; New Mexico</title>
-<meta name="description" content="A community map where Arizona and New Mexico residents report whether scorpions get into their homes.">
+<title>Scorpion Map — Where scorpions get into homes</title>
+<meta name="description" content="A community map where residents of Arizona, Texas, Nevada, California, Florida and 10 more states report whether scorpions get into their homes.">
 <meta name="theme-color" content="#F2F2F7">
-<meta property="og:title" content="Scorpion Map — Arizona & New Mexico">
+<meta property="og:title" content="Scorpion Map — Where scorpions get into homes">
 <meta property="og:description" content="See where neighbors find scorpions at home, and add your own report.">
 <meta property="og:type" content="website">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -192,7 +192,7 @@
 
 <div id="info" class="glass hidden" role="dialog" aria-label="Legend">
   <div id="legend"></div>
-  <p>Each dot is one home. Locations are rounded to about 0.6 mi to protect privacy. Reports come from residents and aren't verified.</p>
+  <p>Each dot is one home. Zoom in and each report becomes a shaded area: the home is somewhere inside it, never at an exact address. Faded colors are homes people used to live in. Reports come from residents and aren't verified.</p>
   <p><button class="linkbtn openAbout">About</button> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="https://github.com/" id="srcLink">Source code</a></p>
 </div>
 
@@ -212,7 +212,7 @@
 
   <div id="vReport" class="hidden">
     <h2 id="repTitle">Scorpions in your home?</h2>
-    <p class="sub">Your pin is rounded to about 0.6 mi, so your address stays private. Add up to 5 homes: where you live now and where you used to live.</p>
+    <p class="sub">Your report shows as the <b style="color:#007AFF">blue area</b> on the map, not on your exact house, so your address stays private. You can add up to 5 homes.</p>
     <div class="list" id="opts" role="radiogroup" aria-label="How often do you see scorpions at home?"></div>
     <div class="seg" role="radiogroup" aria-label="Do you live here now?">
       <button type="button" class="segb" data-now="1" role="radio">I live here now</button>
@@ -254,7 +254,7 @@
     <h2 id="aboutTitle">Why I made this map</h2>
     <p>My family has moved a lot around Arizona. Every time we looked at a new place, the same question came up, and no listing ever answered it: <b>are there scorpions in this house?</b></p>
     <p>They're not everywhere. One home gets them every week, and a house a few streets away never sees one. The neighbors know, but there's no easy way to ask them before you sign a lease or buy.</p>
-    <p>So I built Scorpion Map. People in Arizona and New Mexico mark how often they find scorpions at home, and over time the map shows where they're common and where they're rare.</p>
+    <p>So I built Scorpion Map. People in the 15 states where scorpions live, from Arizona and Texas to Florida, mark how often they find scorpions at home, and over time the map shows where they're common and where they're rare.</p>
     <div class="legend">
       <span><i class="dot" style="background:#FF3B30"></i>Often</span>
       <span><i class="dot" style="background:#FF9500"></i>Once in a while</span>
@@ -280,10 +280,15 @@
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
 <script>
 {
 const CONFIG = Object.assign({ SUPABASE_URL: "", SUPABASE_ANON_KEY: "", GOOGLE_CLIENT_ID: "", SOURCE_URL: "" }, window.SCORPION_CONFIG || {});
-const BBOX = { minLat: 31.3, maxLat: 37.0, minLng: -114.85, maxLng: -103.0 }; // must match schema.sql
+// States where scorpions are common. The database allows this bounding box; exact state shapes are checked in the browser.
+const SERVED = ["Arizona", "Nevada", "Texas", "New Mexico", "California", "Florida", "Utah", "Oklahoma", "Georgia", "Alabama", "South Carolina", "Arkansas", "Colorado", "Kansas", "Missouri"];
+const BBOX = { minLat: 24.3, maxLat: 42.1, minLng: -124.6, maxLng: -78.4 }; // must match schema.sql
+const AREA_R = 600;   // meters: drawn area around a rounded pin (pins snap to a ~1 km grid)
+const AREA_ZOOM = 12; // from this zoom level, reports are drawn as areas instead of dots
 const STATUS = {
   regular:    { label: "Yes, often",       short: "Often",        color: "#FF3B30" },
   occasional: { label: "Once in a while",  short: "Occasionally", color: "#FF9500" },
@@ -295,6 +300,16 @@ if (location.hostname.startsWith("www.")) location.replace(location.href.replace
 const $ = id => document.getElementById(id);
 const round2 = v => Math.round(v * 100) / 100;
 const inBox = (lat, lng) => lat >= BBOX.minLat && lat <= BBOX.maxLat && lng >= BBOX.minLng && lng <= BBOX.maxLng;
+let servedRings = null; // [[lng, lat], ...] outer rings of served states, once loaded
+function inRing(lng, lat, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+const inService = (lat, lng) => inBox(lat, lng) && (!servedRings || servedRings.some(r => inRing(lng, lat, r)));
 const store = { get(k){ try { return sessionStorage.getItem(k); } catch { return null; } },
                 set(k,v){ try { sessionStorage.setItem(k,v); } catch {} },
                 del(k){ try { sessionStorage.removeItem(k); } catch {} } };
@@ -312,7 +327,8 @@ function toast(msg, ms = 3500) {
 }
 
 // ---------- Map ----------
-const map = L.map("map", { zoomControl: false, attributionControl: true }).setView([34.0, -109.5], 6);
+const map = L.map("map", { zoomControl: false, attributionControl: true });
+map.fitBounds([[BBOX.minLat + 3, BBOX.minLng + 6], [BBOX.maxLat, BBOX.maxLng]]);
 map.attributionControl.setPrefix(false);
 if (L.maplibreGL) {
   L.maplibreGL({ style: "https://tiles.openfreemap.org/styles/liberty" }).addTo(map);
@@ -320,7 +336,20 @@ if (L.maplibreGL) {
 } else {
   toast("The map background didn't load. Please refresh.");
 }
-L.rectangle([[BBOX.minLat, BBOX.minLng], [BBOX.maxLat, BBOX.maxLng]], { color: "#8E8E93", weight: 1, fill: false, dashArray: "5 6", interactive: false }).addTo(map);
+// Grey out everything outside the served states
+fetch("https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json").then(r => r.json()).then(topo => {
+  if (!window.topojson) return;
+  const states = topojson.feature(topo, topo.objects.states).features.filter(f => SERVED.includes(f.properties.name));
+  servedRings = [];
+  for (const f of states) {
+    const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+    for (const poly of polys) servedRings.push(poly[0]);
+  }
+  const world = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
+  L.polygon([world, ...servedRings.map(r => r.map(([x, y]) => [y, x]))],
+    { stroke: false, fillColor: "#3A3A3C", fillOpacity: .28, interactive: false }).addTo(map);
+  L.geoJSON(states, { style: { color: "#8E8E93", weight: 1, fill: false }, interactive: false }).addTo(map);
+}).catch(() => {});
 const reportLayer = L.layerGroup().addTo(map);
 $("zin").onclick = () => map.zoomIn();
 $("zout").onclick = () => map.zoomOut();
@@ -365,20 +394,25 @@ $("infoBtn").onclick = () => {
   $("infoBtn").setAttribute("aria-expanded", String(open));
 };
 
+let areaMode = false;
+map.on("zoomend", () => { if ((map.getZoom() >= AREA_ZOOM) !== areaMode) render(); });
 function render() {
+  areaMode = map.getZoom() >= AREA_ZOOM;
   reportLayer.clearLayers();
   let withScorpions = 0;
   for (const r of reports) {
     const s = STATUS[r.status]; if (!s) continue;
     if (r.status !== "none") withScorpions++;
     const past = r.lived_until != null;
-    const m = L.circleMarker([r.lat, r.lng], past
-      ? { radius: 6, color: "#fff", weight: 2, fillColor: s.color, fillOpacity: .45, opacity: .8 }
-      : { radius: 7, color: "#fff", weight: 2.5, fillColor: s.color, fillOpacity: 1 });
+    const m = areaMode
+      ? L.circle([r.lat, r.lng], { radius: AREA_R, color: s.color, weight: 1.5, opacity: past ? .45 : .8, fillColor: s.color, fillOpacity: past ? .1 : .2 })
+      : L.circleMarker([r.lat, r.lng], past
+        ? { radius: 6, color: "#fff", weight: 2, fillColor: s.color, fillOpacity: .45, opacity: .8 }
+        : { radius: 7, color: "#fff", weight: 2.5, fillColor: s.color, fillOpacity: 1 });
     const box = document.createElement("div");
     const b = document.createElement("b"); b.textContent = s.label;
     const w = document.createElement("div"); w.style.cssText = "font-size:13px;margin-top:2px";
-    w.textContent = past ? `Lived here until ${r.lived_until}` : "Lives here now";
+    w.textContent = (past ? `Lived here until ${r.lived_until}` : "Lives here now") + " · somewhere in this area";
     const sm = document.createElement("div"); sm.style.cssText = "color:#6C6C70;font-size:12px";
     sm.textContent = "Updated " + new Date(r.updated_at).toLocaleDateString();
     box.append(b, w, sm);
@@ -394,7 +428,9 @@ function render() {
     reportLayer.addLayer(m);
   }
   if (myLayer) map.removeLayer(myLayer);
-  myLayer = L.layerGroup(myReports.map(r => L.circleMarker([r.lat, r.lng], { radius: 13, color: "#007AFF", weight: 3, fill: false, interactive: false, opacity: r.lived_until == null ? 1 : .55 }))).addTo(map);
+  myLayer = L.layerGroup(myReports.map(r => areaMode
+    ? L.circle([r.lat, r.lng], { radius: AREA_R + 40, color: "#007AFF", weight: 2.5, dashArray: "6 5", fill: false, interactive: false, opacity: r.lived_until == null ? 1 : .55 })
+    : L.circleMarker([r.lat, r.lng], { radius: 13, color: "#007AFF", weight: 3, fill: false, interactive: false, opacity: r.lived_until == null ? 1 : .55 }))).addTo(map);
   setCounter(reports.length, withScorpions);
   updateHome();
 }
@@ -436,14 +472,19 @@ function updateHome() {
 }
 
 function startReport(lat, lng) {
-  if (!inBox(lat, lng)) return toast("This map covers Arizona and New Mexico only");
+  if (!inService(lat, lng)) return toast("We don't cover this area yet. Scorpion Map covers 15 states where scorpions live.");
   if (!DEMO && session) {
     editing = mineAt(lat, lng) || null;
     if (!editing && myReports.length >= MAX_HOMES) return toast("You can add up to 5 homes. Edit or delete one first.");
   }
   pending = { lat, lng };
   if (pendingMarker) map.removeLayer(pendingMarker);
-  pendingMarker = L.circleMarker([lat, lng], { radius: 9, color: "#fff", weight: 3, fillColor: "#007AFF", fillOpacity: 1, interactive: false }).addTo(map);
+  const shown = [round2(lat), round2(lng)];
+  pendingMarker = L.layerGroup([
+    L.circle(shown, { radius: AREA_R, color: "#007AFF", weight: 2, dashArray: "6 6", fillColor: "#007AFF", fillOpacity: .12, interactive: false }),
+    L.circleMarker(shown, { radius: 5, color: "#fff", weight: 2, fillColor: "#007AFF", fillOpacity: 1, interactive: false })
+  ]).addTo(map);
+  if (map.getZoom() < AREA_ZOOM - 1) map.setView(shown, AREA_ZOOM + 1); else map.panTo(shown);
   if (!DEMO && !session) return show("vSignin");
   if (DEMO) editing = mineAt(lat, lng) || null;
   show("vReport");
@@ -669,7 +710,7 @@ function placeLabel(p) {
 function showResults(features) {
   resEl.textContent = "";
   if (!features.length) {
-    const d = document.createElement("div"); d.className = "empty"; d.textContent = "No places found in Arizona or New Mexico";
+    const d = document.createElement("div"); d.className = "empty"; d.textContent = "No places found in the states we cover";
     resEl.append(d);
   }
   for (const f of features) {
@@ -688,12 +729,12 @@ async function runSearch(q) {
   if (searchCtl) searchCtl.abort();
   searchCtl = new AbortController();
   const bbox = [BBOX.minLng, BBOX.minLat, BBOX.maxLng, BBOX.maxLat].join(",");
-  const url = "https://photon.komoot.io/api/?" + new URLSearchParams({ q, limit: "6", lang: "en", bbox, lat: "33.45", lon: "-112.07" });
+  const url = "https://photon.komoot.io/api/?" + new URLSearchParams({ q, limit: "6", lang: "en", bbox, lat: "33.45", lon: "-112.07", location_bias_scale: "0.2" });
   try {
     const r = await fetch(url, { signal: searchCtl.signal });
     if (!r.ok) throw new Error(r.status);
     const data = await r.json();
-    const feats = (data.features || []).filter(f => f.geometry && inBox(f.geometry.coordinates[1], f.geometry.coordinates[0]));
+    const feats = (data.features || []).filter(f => f.geometry && inService(f.geometry.coordinates[1], f.geometry.coordinates[0]));
     searchCache.set(q, feats);
     if (qEl.value.trim() === q) showResults(feats);
   } catch (e) {
