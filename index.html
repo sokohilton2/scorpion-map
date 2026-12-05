@@ -113,6 +113,8 @@
   .btn.danger { background:transparent; color:#FF3B30; height:44px; margin-top:0; }
   .fine { font-size:12px; color:var(--muted); margin-top:12px; text-align:center; }
   .fine a { color:var(--muted); }
+  .fine.states { margin-top:14px; margin-bottom:-6px; letter-spacing:.01em; }
+  .fine.states b { font-weight:600; color:#3A3A3C; }
 
   /* Toast + demo pill */
   #toast { position:fixed; z-index:3000; left:50%; transform:translateX(-50%); top:calc(138px + var(--safe-t)); background:rgba(28,28,30,.92); color:#fff;
@@ -192,6 +194,7 @@
 
 <div id="info" class="glass hidden" role="dialog" aria-label="Legend">
   <div id="legend"></div>
+  <p><b>States we cover:</b> Arizona, Nevada, Texas, New Mexico, California, Florida, Utah, Oklahoma, Georgia, Alabama, South Carolina, Arkansas, Colorado, Kansas, Missouri.</p>
   <p>Each dot is one home. Zoom in and each report becomes a shaded area: the home is somewhere inside it, never at an exact address. Faded colors are homes people used to live in. Reports come from residents and aren't verified.</p>
   <p><button class="linkbtn openAbout">About</button> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="https://github.com/" id="srcLink">Source code</a></p>
 </div>
@@ -246,6 +249,7 @@
     <button class="btn plain cancel">Close</button>
   </div>
 
+  <p class="fine states" title="Arizona, Nevada, Texas, New Mexico, California, Florida, Utah, Oklahoma, Georgia, Alabama, South Carolina, Arkansas, Colorado, Kansas, Missouri">Covering <b>AZ · NV · TX · NM · CA · FL · UT · OK · GA · AL · SC · AR · CO · KS · MO</b></p>
   <p class="fine">Reported by neighbors, not verified. <button class="linkbtn openAbout">About</button> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></p>
 </section>
 
@@ -255,6 +259,13 @@
     <p>My family has moved a lot around Arizona. Every time we looked at a new place, the same question came up, and no listing ever answered it: <b>are there scorpions in this house?</b></p>
     <p>They're not everywhere. One home gets them every week, and a house a few streets away never sees one. The neighbors know, but there's no easy way to ask them before you sign a lease or buy.</p>
     <p>So I built Scorpion Map. People in the 15 states where scorpions live, from Arizona and Texas to Florida, mark how often they find scorpions at home, and over time the map shows where they're common and where they're rare.</p>
+    <p><b>Where the map works.</b> Scorpion Map covers the 15 states where scorpions live:</p>
+    <ul style="margin-top:0">
+      <li><b>Most common:</b> Arizona (especially Phoenix, Mesa, Scottsdale, Gilbert and Tucson)</li>
+      <li><b>Common:</b> Nevada (especially Las Vegas and Henderson), Texas (central and west), New Mexico (mostly the south)</li>
+      <li><b>Fairly common:</b> California (desert areas in the southeast), Florida</li>
+      <li><b>Also found:</b> Utah, Oklahoma, Georgia, Alabama, South Carolina, Arkansas, Colorado, Kansas, Missouri</li>
+    </ul>
     <div class="legend">
       <span><i class="dot" style="background:#FF3B30"></i>Often</span>
       <span><i class="dot" style="background:#FF9500"></i>Once in a while</span>
