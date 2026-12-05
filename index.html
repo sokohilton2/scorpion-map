@@ -131,7 +131,10 @@
 
   /* About dialog */
   #about { position:fixed; inset:0; z-index:4000; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; padding:16px; }
-  #about .box { background:#fff; border-radius:24px; max-width:440px; width:100%; max-height:calc(100vh - 32px); overflow-y:auto; padding:24px 22px 18px; box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  #about .box { background:#fff; border-radius:24px; max-width:440px; width:100%; max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px); display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  #about .aboutBody { overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:24px 22px 8px; flex:1 1 auto; min-height:0; }
+  #about .aboutFoot { flex:none; display:flex; flex-direction:column; gap:10px; padding:12px 22px calc(16px + env(safe-area-inset-bottom,0px)); border-top:1px solid var(--line); background:#fff; }
+  #about .aboutFoot .btn { margin:0; }
   #about h2 { margin:0 0 10px; font-size:24px; letter-spacing:-.4px; }
   #about p { margin:0 0 12px; font-size:16px; color:#3A3A3C; }
   #about ul { margin:4px 0 14px; padding-left:20px; color:#3A3A3C; font-size:15px; }
@@ -255,6 +258,7 @@
 
 <div id="about" class="hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="box">
+    <div class="aboutBody">
     <h2 id="aboutTitle">Why I made this map</h2>
     <p>My family has moved a lot around Arizona. Every time we looked at a new place, the same question came up, and no listing ever answered it: <b>are there scorpions in this house?</b></p>
     <p>They're not everywhere. One home gets them every week, and a house a few streets away never sees one. The neighbors know, but there's no easy way to ask them before you sign a lease or buy.</p>
@@ -278,8 +282,11 @@
       <li>"Never" reports matter too. They show where it's safe.</li>
     </ul>
     <p style="font-size:14px;color:#6C6C70">Reports come from neighbors and aren't verified. Please add yours. Every pin makes the map more useful for the next family that moves.</p>
-    <button id="aboutAdd" class="btn primary">Add my home</button>
-    <button id="aboutClose" class="btn plain">Explore the map</button>
+    </div>
+    <div class="aboutFoot">
+      <button id="aboutAdd" class="btn primary">Add my home</button>
+      <button id="aboutClose" class="btn gray">Explore the map</button>
+    </div>
   </div>
 </div>
 
@@ -811,7 +818,7 @@ setInterval(checkForNew, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForNew(); });
 
 // ---------- About dialog (shown once on first visit, then from the About links) ----------
-function openAbout() { $("about").classList.remove("hidden"); $("info").classList.add("hidden"); $("aboutClose").focus(); }
+function openAbout() { $("about").classList.remove("hidden"); $("info").classList.add("hidden"); }
 function closeAbout() {
   $("about").classList.add("hidden");
   try { localStorage.setItem("aboutSeen", "1"); } catch {}
