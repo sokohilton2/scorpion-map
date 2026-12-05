@@ -148,7 +148,8 @@
   <div id="vSignin" class="hidden">
     <h2>Sign in to save</h2>
     <p class="sub">One account, one report. This keeps the map free of spam. Your name and email are never shown on the map.</p>
-    <button id="googleBtn" class="btn google">
+    <div id="gsiBtn" style="display:flex;justify-content:center;min-height:44px;margin-top:12px"></div>
+    <button id="googleBtn" class="btn google hidden">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
       Continue with Google
     </button>
@@ -174,7 +175,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
 {
-const CONFIG = Object.assign({ SUPABASE_URL: "", SUPABASE_ANON_KEY: "", SOURCE_URL: "" }, window.SCORPION_CONFIG || {});
+const CONFIG = Object.assign({ SUPABASE_URL: "", SUPABASE_ANON_KEY: "", GOOGLE_CLIENT_ID: "", SOURCE_URL: "" }, window.SCORPION_CONFIG || {});
 const BBOX = { minLat: 31.3, maxLat: 37.0, minLng: -114.85, maxLng: -103.0 }; // must match schema.sql
 const STATUS = {
   regular:    { label: "Yes, often",       short: "Often",        color: "#FF3B30" },
@@ -182,6 +183,7 @@ const STATUS = {
   none:       { label: "Never seen one",   short: "Never",        color: "#5AC8FA" }
 };
 const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
+if (location.hostname.startsWith("www.")) location.replace(location.href.replace("://www.", "://"));
 
 const $ = id => document.getElementById(id);
 const round2 = v => Math.round(v * 100) / 100;
@@ -268,6 +270,7 @@ function render() {
 const VIEWS = ["vHome", "vReport", "vSignin", "vAcct"];
 function show(view) {
   VIEWS.forEach(v => $(v).classList.toggle("hidden", v !== view));
+  if (view === "vSignin") renderGoogleButton();
   if (view === "vReport") {
     setPicked(myReport ? myReport.status : null);
     $("repTitle").textContent = myReport ? "Update your report" : "Scorpions in your home?";
@@ -390,6 +393,43 @@ $("acct").onclick = () => {
 };
 $("outBtn").onclick = async () => { await sb.auth.signOut(); goHome(); toast("Signed out"); };
 
+
+// ---------- Google sign-in (Google Identity Services popup, shows our domain) ----------
+let rawNonce = null;
+async function makeNonce() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  rawNonce = btoa(String.fromCharCode(...bytes));
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawNonce));
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function renderGoogleButton() {
+  if (DEMO) return;
+  if (!CONFIG.GOOGLE_CLIENT_ID || !window.google || !google.accounts) {
+    $("googleBtn").classList.remove("hidden"); // fallback: redirect flow
+    return;
+  }
+  $("googleBtn").classList.add("hidden");
+  const hashed = await makeNonce();
+  google.accounts.id.initialize({
+    client_id: CONFIG.GOOGLE_CLIENT_ID,
+    callback: onGoogleCredential,
+    nonce: hashed,
+    ux_mode: "popup",
+    use_fedcm_for_prompt: true
+  });
+  const box = $("gsiBtn"); box.textContent = "";
+  google.accounts.id.renderButton(box, {
+    type: "standard", theme: "outline", size: "large", shape: "pill",
+    text: "continue_with", logo_alignment: "center",
+    width: Math.min(360, Math.max(220, box.clientWidth || 320))
+  });
+}
+async function onGoogleCredential(resp) {
+  const { error } = await sb.auth.signInWithIdToken({ provider: "google", token: resp.credential, nonce: rawNonce });
+  if (error) { toast("Couldn't sign in with Google. Please try again."); renderGoogleButton(); return; }
+  if (pending) show("vReport"); else goHome();
+}
+
 $("googleBtn").onclick = async () => {
   if (pending) store.set("pendingPoint", JSON.stringify(pending));
   $("googleBtn").disabled = true;
@@ -401,6 +441,13 @@ $("googleBtn").onclick = async () => {
 (async function init() {
   updateHome();
   if (DEMO) { $("demo").classList.remove("hidden"); return loadReports(); }
+  if (CONFIG.GOOGLE_CLIENT_ID) {
+    const g = document.createElement("script");
+    g.src = "https://accounts.google.com/gsi/client"; g.async = true;
+    g.onload = () => { if (!$("vSignin").classList.contains("hidden")) renderGoogleButton(); };
+    g.onerror = () => $("googleBtn").classList.remove("hidden");
+    document.head.append(g);
+  }
   sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
   const { data } = await sb.auth.getSession();
   session = data.session;
