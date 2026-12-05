@@ -1,0 +1,21 @@
+# Scorpion Map
+
+> A free community map at https://livoo.online where residents report how often scorpions get into their homes: often, once in a while, or never.
+
+Scorpion Map helps people moving to, renting, or buying a home in scorpion country see what neighbors report before they move in.
+
+## Coverage
+15 US states where scorpions live: Arizona, Nevada, Texas, New Mexico, California, Florida, Utah, Oklahoma, Georgia, Alabama, South Carolina, Arkansas, Colorado, Kansas, Missouri. Scorpions are most common in Arizona (especially Phoenix, Mesa, Scottsdale, Gilbert and Tucson), then Nevada (Las Vegas, Henderson), Texas (central and west) and southern New Mexico.
+
+## How it works
+- Visitors search an address or tap the map, answer one question, and sign in with Google to save.
+- Each person can add up to 5 homes: where they live now and where they used to live (with the year they moved out).
+- Pins are rounded to about 0.6 mi (1 km). No exact address, name or email is ever shown.
+- Reports come from residents and aren't verified. The map is not pest-control or medical advice.
+- Free, no ads.
+
+## Pages
+- [Map](https://livoo.online/): the live map and report counter
+- [Privacy Policy](https://livoo.online/privacy.html)
+- [Terms of Use](https://livoo.online/terms.html)
+- [Source code](https://github.com/sokohilton2/scorpion-map)
