@@ -96,7 +96,12 @@
   /* Bottom sheet */
   #sheet { position:fixed; z-index:1002; left:0; right:0; bottom:0; background:#fff; border-radius:28px 28px 0 0;
     box-shadow:0 -6px 30px rgba(0,0,0,.12); padding:8px 20px calc(20px + var(--safe-b)); max-height:85vh; overflow-y:auto; }
-  .grab { width:36px; height:5px; border-radius:3px; background:#D1D1D6; margin:0 auto 14px; }
+  #sheet { transition:transform .28s cubic-bezier(.2,.8,.2,1); touch-action:pan-y; }
+  #sheet.dragging { transition:none; }
+  #sheet > div:not(.grab) > :not(h2) { transition:opacity .2s; }
+  #sheet.collapsed > div:not(.grab) > :not(h2) { opacity:0; pointer-events:none; }
+  .grab { padding:6px 0 14px; margin:-8px -20px 0; cursor:grab; }
+  .grab::after { content:""; display:block; width:40px; height:5px; border-radius:3px; background:#C7C7CC; margin:0 auto; }
   #sheet h2 { margin:0; font-size:22px; font-weight:700; letter-spacing:-.3px; }
   #sheet p.sub { margin:6px 0 16px; font-size:14px; color:var(--muted); }
   .list { display:flex; flex-direction:column; border-radius:14px; background:var(--fill); overflow:hidden; }
@@ -236,7 +241,7 @@
 <div id="demo" class="hidden">Demo mode · sample data, nothing is saved</div>
 
 <section id="sheet" aria-live="polite">
-  <div class="grab"></div>
+  <div class="grab" id="grab" role="button" aria-label="Show or hide panel"></div>
 
   <div id="vHome">
     <h2 id="homeTitle">Scorpions in your home?</h2>
@@ -415,7 +420,65 @@ $("zout").onclick = () => map.zoomOut();
 if (CONFIG.SOURCE_URL && /^https:\/\//.test(CONFIG.SOURCE_URL)) $("srcLink").href = CONFIG.SOURCE_URL; else $("srcLink").remove();
 
 // Keep map attribution above the bottom sheet
-new ResizeObserver(() => document.documentElement.style.setProperty("--sheet", $("sheet").offsetHeight + "px")).observe($("sheet"));
+// ---------- Swipeable bottom sheet (mobile) ----------
+const sheet = $("sheet");
+const isMobile = () => !matchMedia("(min-width:760px)").matches;
+let sheetCollapsed = false;
+function peekHeight() {
+  const h = [...sheet.querySelectorAll("h2")].find(el => el.offsetParent);
+  const safe = Math.max(0, parseFloat(getComputedStyle(sheet).paddingBottom) - 20);
+  return (h ? h.offsetTop + h.offsetHeight + 14 : 72) + safe;
+}
+function collapsedOffset() { return Math.max(0, sheet.offsetHeight - peekHeight()); }
+function updateSheetVar(offset) {
+  document.documentElement.style.setProperty("--sheet", Math.max(0, sheet.offsetHeight - offset) + "px");
+}
+function setSheetCollapsed(c) {
+  sheetCollapsed = !!c && isMobile();
+  if (sheetCollapsed) sheet.scrollTop = 0;
+  const off = sheetCollapsed ? collapsedOffset() : 0;
+  sheet.style.transform = off ? `translateY(${off}px)` : "";
+  sheet.classList.toggle("collapsed", sheetCollapsed);
+  updateSheetVar(off);
+}
+new ResizeObserver(() => setSheetCollapsed(sheetCollapsed)).observe(sheet);
+addEventListener("resize", () => setSheetCollapsed(sheetCollapsed));
+$("grab").addEventListener("click", () => setSheetCollapsed(!sheetCollapsed));
+(() => {
+  let startY = null, base = 0, dy = 0, active = false;
+  sheet.addEventListener("touchstart", e => {
+    if (!isMobile() || e.touches.length !== 1) return;
+    const onGrab = e.target.closest(".grab");
+    if (!onGrab && sheet.scrollTop > 0 && !sheetCollapsed) return;
+    startY = e.touches[0].clientY; base = sheetCollapsed ? collapsedOffset() : 0; dy = 0; active = false;
+  }, { passive: true });
+  sheet.addEventListener("touchmove", e => {
+    if (startY == null) return;
+    dy = e.touches[0].clientY - startY;
+    if (!active) {
+      if (Math.abs(dy) < 8) return;
+      // Only take over for a downward swipe (or any swipe while collapsed)
+      if (!sheetCollapsed && dy < 0 && !e.target.closest(".grab")) { startY = null; return; }
+      active = true; sheet.classList.add("dragging");
+    }
+    e.preventDefault();
+    const off = Math.min(collapsedOffset(), Math.max(0, base + dy));
+    sheet.style.transform = `translateY(${off}px)`;
+  }, { passive: false });
+  const end = () => {
+    if (startY == null) return;
+    startY = null;
+    if (!active) return;
+    sheet.classList.remove("dragging");
+    const off = base + dy, max = collapsedOffset();
+    setSheetCollapsed(Math.abs(dy) > 40 ? dy > 0 : off > max / 2);
+  };
+  sheet.addEventListener("touchend", end);
+  sheet.addEventListener("touchcancel", end);
+  // Tap anywhere on the collapsed peek to open it
+  sheet.addEventListener("click", e => { if (sheetCollapsed && !e.target.closest(".grab")) setSheetCollapsed(false); }, true);
+})();
+window.sheetReady = true;
 
 // Legend + options
 for (const [k, s] of Object.entries(STATUS)) {
@@ -498,6 +561,7 @@ function render() {
 const VIEWS = ["vHome", "vReport", "vSignin", "vAcct"];
 function show(view) {
   VIEWS.forEach(v => $(v).classList.toggle("hidden", v !== view));
+  if (window.sheetReady) setSheetCollapsed(false);
   if (view === "vSignin") renderGoogleButton();
   if (view === "vAcct") renderMyList();
   if (view === "vReport") {
@@ -520,7 +584,7 @@ function updateHome() {
   if (n) {
     $("homeTitle").textContent = `You've mapped ${n} home${n > 1 ? "s" : ""}`;
     $("homeSub").textContent = n < MAX_HOMES
-      ? "Thanks for helping your neighbors! Lived somewhere else in AZ or NM? Search the address or tap the map to add it. Tap a blue-ringed pin to edit."
+      ? "Thanks for helping your neighbors! Lived somewhere else? Search the address or tap the map to add it. Tap a blue-ringed pin to edit."
       : "Thanks for helping your neighbors! You've added the maximum of 5 homes. Tap a blue-ringed pin to edit one.";
     $("addLabel").textContent = n < MAX_HOMES ? "Add another home" : "Manage my homes";
   } else {
@@ -905,6 +969,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("about"
   await loadReports();
   await loadMine();
 })();
+window.sheetReady = true;
 }
 </script>
 </body>
